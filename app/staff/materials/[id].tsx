@@ -459,7 +459,7 @@ export default function MaterialDetailScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.headerText}>
-            <Text style={styles.title} numberOfLines={1}>Detail Bahan</Text>
+            <Text style={styles.title} numberOfLines={1}>Detail bahan</Text>
             {material?.code ? <Text style={styles.subtitle} numberOfLines={1}>{material.code}</Text> : null}
           </View>
         </View>
@@ -469,7 +469,7 @@ export default function MaterialDetailScreen() {
         ) : error || !material ? (
           <View style={styles.centerState}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+              <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
             </View>
             <Text style={styles.emptyTitle}>Bahan tidak bisa dibuka</Text>
             <Text style={styles.centerStateText}>{error ?? 'Bahan baku tidak ditemukan.'}</Text>
@@ -486,15 +486,8 @@ export default function MaterialDetailScreen() {
                 {/* Hero: nama, jumlah stok yang menonjol, dan status aman atau menipis. */}
                 <View style={styles.card}>
                   <View style={styles.heroTop}>
-                    {material.category ? (
-                      <View style={styles.categoryPill}>
-                        <Text style={styles.categoryPillText}>{material.category}</Text>
-                      </View>
-                    ) : <View />}
-                    <View style={[styles.statusBadge, { backgroundColor: isLowStock ? colors.dangerBg : colors.successBg }]}>
-                      <Ionicons name={isLowStock ? 'alert-circle' : 'checkmark-circle'} size={14} color={isLowStock ? colors.danger : colors.success} />
-                      <Text style={[styles.statusText, { color: isLowStock ? colors.danger : colors.success }]}>{isLowStock ? 'Stok menipis' : 'Stok aman'}</Text>
-                    </View>
+                    {material.category ? <Text style={styles.categoryPillText}>{material.category}</Text> : <View />}
+                    <Text style={[styles.statusText, { color: isLowStock ? colors.danger : colors.success }]}>{isLowStock ? 'Stok menipis' : 'Stok aman'}</Text>
                   </View>
                   <Text style={styles.nameText}>{material.name}</Text>
                   <View style={styles.stockRow}>
@@ -506,23 +499,16 @@ export default function MaterialDetailScreen() {
                     <View style={styles.infoBox}>
                       {material.reorder_point !== null ? (
                         <View style={styles.infoRow}>
-                          <Ionicons name="alert-circle-outline" size={16} color={colors.textMuted} />
                           <Text style={styles.infoText}>Ambang menipis {parseFloat(material.reorder_point).toLocaleString('id-ID')} {material.unit}</Text>
                         </View>
                       ) : null}
                       {card?.preferred_supplier ? (
                         <View style={styles.infoRow}>
-                          <Ionicons name="business-outline" size={16} color={colors.textMuted} />
                           <Text style={styles.infoText}>Pemasok utama {card.preferred_supplier}</Text>
                         </View>
                       ) : null}
                       {card?.nearest_expiry_date ? (
                         <View style={styles.infoRow}>
-                          <Ionicons
-                            name="time-outline"
-                            size={16}
-                            color={isExpired(card.nearest_expiry_date) ? colors.danger : isNearExpiry(card.nearest_expiry_date) ? colors.warning : colors.textMuted}
-                          />
                           <Text
                             style={[
                               styles.infoText,
@@ -537,7 +523,6 @@ export default function MaterialDetailScreen() {
                       ) : null}
                       {restock?.open_request ? (
                         <View style={styles.infoRow}>
-                          <Ionicons name="cart-outline" size={16} color={colors.textMuted} />
                           <Text style={styles.infoText}>
                             Permintaan beli {restock.open_request.request_number} ({restock.open_request.status === 'approved' ? 'disetujui' : 'menunggu persetujuan'})
                           </Text>
@@ -545,7 +530,6 @@ export default function MaterialDetailScreen() {
                       ) : null}
                       {canModify && pendingPurchase ? (
                         <View style={styles.infoRow}>
-                          <Ionicons name="cart-outline" size={16} color={colors.warning} />
                           <Text style={[styles.infoText, { color: colors.warning }]}>
                             Ada permohonan pembelian disetujui ({pendingPurchase.request_number}, {parseFloat(pendingPurchase.quantity).toLocaleString('id-ID')} {pendingPurchase.unit}).
                             Kalau ini kirimannya, minta admin menandainya Terpenuhi di panel (stok ikut bertambah) agar tidak dicatat dua kali.
@@ -558,7 +542,6 @@ export default function MaterialDetailScreen() {
 
                 {!canModify ? (
                   <View style={styles.noticeBox}>
-                    <Ionicons name="eye-outline" size={18} color={colors.textSecondary} />
                     <Text style={styles.noticeText}>Akun ini hanya bisa melihat stok. Minta admin membuka izin Ubah untuk mencatat bahan masuk/keluar.</Text>
                   </View>
                 ) : null}
@@ -566,7 +549,7 @@ export default function MaterialDetailScreen() {
                 {/* Form catat masuk/keluar */}
                 {form ? (
                   <View style={styles.card}>
-                    <Text style={styles.formTitle}>{form.type === 'in' ? 'Catat Bahan Masuk' : 'Catat Bahan Keluar'}</Text>
+                    <Text style={styles.formTitle}>{form.type === 'in' ? 'Catat bahan masuk' : 'Catat bahan keluar'}</Text>
 
                     {form.type === 'in' && material.purchase_unit && material.purchase_conversion_factor ? (
                       <Pressable style={styles.toggleRow} onPress={() => setForm((f) => f && { ...f, usePurchaseUnit: !f.usePurchaseUnit })} accessibilityRole="checkbox" accessibilityState={{ checked: form.usePurchaseUnit }}>
@@ -674,7 +657,7 @@ export default function MaterialDetailScreen() {
                 {canModify && !form ? (
                   adjustFormOpen ? (
                     <View style={styles.card}>
-                      <Text style={styles.formTitle}>Sesuaikan Stok (Opname)</Text>
+                      <Text style={styles.formTitle}>Sesuaikan stok (opname)</Text>
                       <View style={styles.field}>
                         <Text style={styles.fieldLabel}>Hasil hitung fisik sebenarnya ({material.unit})</Text>
                         <TextInput
@@ -714,8 +697,7 @@ export default function MaterialDetailScreen() {
                     </View>
                   ) : (
                     <PressableScale style={styles.secondaryButton} onPress={() => setAdjustFormOpen(true)} accessibilityRole="button">
-                      <Ionicons name="clipboard-outline" size={20} color={colors.textPrimary} />
-                      <Text style={styles.secondaryButtonText}>Sesuaikan Stok (Opname)</Text>
+                      <Text style={styles.secondaryButtonText}>Sesuaikan stok (opname)</Text>
                     </PressableScale>
                   )
                 ) : null}
@@ -724,7 +706,7 @@ export default function MaterialDetailScreen() {
                 {canModify && !form && !adjustFormOpen && Object.keys(writeOffReasons).length > 0 ? (
                   woForm ? (
                     <View style={styles.card}>
-                      <Text style={styles.formTitle}>Catat Stok Terbuang</Text>
+                      <Text style={styles.formTitle}>Catat stok terbuang</Text>
 
                       <View style={styles.field}>
                         <Text style={styles.fieldLabel}>Alasan</Text>
@@ -775,8 +757,7 @@ export default function MaterialDetailScreen() {
                     </View>
                   ) : (
                     <PressableScale style={styles.secondaryButton} onPress={() => { setWoForm({ quantity: '', reason: '', note: '' }); setWoError(null); }} accessibilityRole="button">
-                      <Ionicons name="trash-outline" size={20} color={colors.textPrimary} />
-                      <Text style={styles.secondaryButtonText}>Catat Terbuang (Rusak/Hilang)</Text>
+                      <Text style={styles.secondaryButtonText}>Catat terbuang (rusak atau hilang)</Text>
                     </PressableScale>
                   )
                 ) : null}
@@ -785,7 +766,7 @@ export default function MaterialDetailScreen() {
                 {!form && !adjustFormOpen && !woForm && restock?.can_request ? (
                   rsForm ? (
                     <View style={styles.card}>
-                      <Text style={styles.formTitle}>Minta Beli</Text>
+                      <Text style={styles.formTitle}>Minta beli</Text>
                       <Text style={styles.helperText}>
                         Permintaan menunggu persetujuan di menu Permohonan Pembelian. Jumlah awal adalah selisih ambang menipis dan stok saat ini.
                       </Text>
@@ -829,8 +810,7 @@ export default function MaterialDetailScreen() {
                       }}
                       accessibilityRole="button"
                     >
-                      <Ionicons name="cart-outline" size={20} color={colors.textPrimary} />
-                      <Text style={styles.secondaryButtonText}>Minta Beli</Text>
+                      <Text style={styles.secondaryButtonText}>Minta beli</Text>
                     </PressableScale>
                   )
                 ) : null}
@@ -854,11 +834,9 @@ export default function MaterialDetailScreen() {
                             </Text>
                           </View>
                           {b.expiry_date ? (
-                            <View style={[styles.expiryBadge, { backgroundColor: expired ? colors.dangerBg : nearExpiry ? colors.warningBg : neutralBg }]}>
-                              <Text style={[styles.expiryText, { color: expired ? colors.danger : nearExpiry ? colors.warning : colors.textSecondary }]}>
-                                {expired ? 'Lewat' : 'Exp'} {formatDate(b.expiry_date)}
-                              </Text>
-                            </View>
+                            <Text style={[styles.expiryText, { color: expired ? colors.danger : nearExpiry ? colors.warning : colors.textSecondary }]}>
+                              {expired ? 'Lewat' : 'Exp'} {formatDate(b.expiry_date)}
+                            </Text>
                           ) : null}
                         </View>
                       );
@@ -870,7 +848,6 @@ export default function MaterialDetailScreen() {
                 <Text style={styles.sectionLabel}>Riwayat terbaru</Text>
                 {material.movements.length === 0 ? (
                   <View style={styles.noticeBox}>
-                    <Ionicons name="swap-vertical-outline" size={18} color={colors.textSecondary} />
                     <Text style={styles.noticeText}>Belum ada riwayat keluar/masuk untuk bahan ini.</Text>
                   </View>
                 ) : (
@@ -879,20 +856,15 @@ export default function MaterialDetailScreen() {
                       const tone = movementTone(m.type);
                       return (
                         <View key={m.id} style={[styles.historyRow, m.reversed_at ? { opacity: 0.55 } : null]}>
-                          <View style={[styles.historyIcon, { backgroundColor: tone.bg }]}>
-                            <Ionicons name={tone.icon} size={18} color={tone.fg} />
-                          </View>
                           <View style={{ flex: 1, gap: 2 }}>
                             <Text style={[styles.historyText, m.reversed_at ? { textDecorationLine: 'line-through' } : null]}>
-                              {movementLabel(m.type)} {parseFloat(m.quantity) > 0 && m.type === 'adjustment' ? '+' : ''}
+                              <Text style={{ color: tone.fg }}>{movementLabel(m.type)}</Text> {parseFloat(m.quantity) > 0 && m.type === 'adjustment' ? '+' : ''}
                               {parseFloat(m.quantity).toLocaleString('id-ID')} {material.unit}
                               {m.user ? ` · ${m.user.name}` : ''}
                               {m.store ? ` (${m.store.name})` : ''}
                             </Text>
                             {m.reversed_at ? (
-                              <View style={styles.reversedPill}>
-                                <Text style={styles.reversedText}>Dibatalkan{m.reversed_reason ? `: ${m.reversed_reason}` : ''}</Text>
-                              </View>
+                              <Text style={styles.reversedText}>Dibatalkan{m.reversed_reason ? `: ${m.reversed_reason}` : ''}</Text>
                             ) : null}
                             {m.unit_cost ? <Text style={styles.historyNote}>Rp {parseFloat(m.unit_cost).toLocaleString('id-ID')} / {material.unit}</Text> : null}
                             {m.note ? <Text style={styles.historyNote}>{m.note}</Text> : null}
@@ -916,12 +888,10 @@ export default function MaterialDetailScreen() {
             {showFooterActions ? (
               <View style={styles.footer}>
                 <PressableScale style={[styles.actionButton, styles.actionIn]} onPress={() => openForm('in')} accessibilityRole="button">
-                  <Ionicons name="arrow-down" size={20} color="#ffffff" />
-                  <Text style={styles.actionButtonText}>Catat Masuk</Text>
+                  <Text style={styles.actionButtonText}>Catat masuk</Text>
                 </PressableScale>
                 <PressableScale style={[styles.actionButton, styles.actionOut]} onPress={() => openForm('out')} accessibilityRole="button">
-                  <Ionicons name="arrow-up" size={20} color="#ffffff" />
-                  <Text style={styles.actionButtonText}>Catat Keluar</Text>
+                  <Text style={styles.actionButtonText}>Catat keluar</Text>
                 </PressableScale>
               </View>
             ) : null}
@@ -933,101 +903,92 @@ export default function MaterialDetailScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
     scrollContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xl },
     scrollInner: { gap: spacing.md },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
-    card: { padding: 18, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line, gap: spacing.md, ...shadow },
+    card: { padding: 18, borderRadius: 22, backgroundColor: card, ...hair, gap: spacing.md },
 
     heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    categoryPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: chip },
-    categoryPillText: { fontSize: 11.5, fontWeight: '700', color: colors.textSecondary },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    statusText: { fontSize: 12, fontWeight: '800' },
-    nameText: { fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    categoryPillText: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
+    statusText: { fontSize: 13, fontWeight: '600' },
+    nameText: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     stockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: -spacing.xs },
-    stockValue: { fontSize: 44, fontWeight: '800', letterSpacing: -1.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    stockUnit: { fontSize: fontSize.base, fontWeight: '700', color: colors.textMuted },
+    stockValue: { fontSize: 44, fontWeight: '700', letterSpacing: -1.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    stockUnit: { fontSize: fontSize.base, fontWeight: '600', color: colors.textMuted },
 
-    infoBox: { padding: 14, borderRadius: 18, backgroundColor: chip, gap: spacing.sm + 2 },
+    infoBox: { padding: 14, borderRadius: 16, backgroundColor: screenBg, ...hair, gap: spacing.sm + 2 },
     infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    infoText: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 18, color: colors.textSecondary },
+    infoText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 18, color: colors.textSecondary },
 
-    noticeBox: { flexDirection: 'row', gap: spacing.sm, padding: 14, borderRadius: 18, backgroundColor: chip },
+    noticeBox: { flexDirection: 'row', gap: spacing.sm, padding: 14, borderRadius: 16, backgroundColor: card, ...hair },
     noticeText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 19, color: colors.textSecondary },
 
-    secondaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: radius.pill, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    secondaryButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
+    secondaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 16, backgroundColor: card, ...hair },
+    secondaryButtonText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     primaryButton: {
-      height: 52, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 16, elevation: 3,
+      height: 52, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.accent,
     },
-    primaryButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: '#ffffff' },
+    primaryButtonText: { fontSize: fontSize.sm, fontWeight: '600', color: '#ffffff' },
     disabled: { opacity: 0.6 },
 
-    formTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary },
+    formTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     field: { gap: 6 },
-    fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+    fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
     helperText: { fontSize: 12, fontWeight: '500', color: colors.textMuted, lineHeight: 18 },
-    input: { minHeight: 50, borderRadius: 18, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: chip },
+    input: { minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: screenBg, ...hair },
     stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    stepperBtn: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    stepperBtn: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     stepperBtnOff: { opacity: 0.35 },
-    stepperValue: { flex: 1, minHeight: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: chip, flexDirection: 'row', gap: 6 },
-    stepperNumber: { fontSize: 26, fontWeight: '800', color: colors.textPrimary, letterSpacing: -0.5 },
+    stepperValue: { flex: 1, minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: screenBg, ...hair, flexDirection: 'row', gap: 6 },
+    stepperNumber: { fontSize: 26, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.5 },
     stepperUnit: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
     errorText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.danger },
     formActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     cancelButton: { paddingHorizontal: spacing.lg, height: 52, alignItems: 'center', justifyContent: 'center' },
-    cancelButtonText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '700' },
-    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 14, borderRadius: 18, backgroundColor: chip },
+    cancelButtonText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '600' },
+    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 14, borderRadius: 16, backgroundColor: screenBg, ...hair },
     toggleText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     reasonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    reasonChip: { minHeight: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    reasonChipActive: { backgroundColor: colors.accent },
-    reasonChipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    reasonChip: { minHeight: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    reasonChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    reasonChipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     reasonChipTextActive: { color: '#ffffff' },
 
-    sectionLabel: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, color: colors.textMuted, marginTop: spacing.sm, marginLeft: 4 },
-    batchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 16, borderRadius: 22, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    batchQuantity: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    expiryBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    expiryText: { fontSize: 11.5, fontWeight: '800' },
+    sectionLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: spacing.sm, marginLeft: 4 },
+    batchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 16, borderRadius: 22, backgroundColor: card, ...hair },
+    batchQuantity: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    expiryText: { fontSize: 12.5, fontWeight: '600' },
 
-    historyRow: { flexDirection: 'row', gap: spacing.sm + 4, padding: 14, borderRadius: 22, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    historyIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    historyText: { fontSize: fontSize.sm, fontWeight: '800', letterSpacing: -0.1, color: colors.textPrimary },
+    historyRow: { flexDirection: 'row', gap: spacing.sm + 4, padding: 16, borderRadius: 22, backgroundColor: card, ...hair },
+    historyText: { fontSize: fontSize.sm, fontWeight: '600', letterSpacing: -0.1, color: colors.textPrimary },
     historyNote: { fontSize: 12.5, color: colors.textSecondary, lineHeight: 18 },
     historyDate: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    reversedPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-    reversedText: { fontSize: 12, fontWeight: '700', color: colors.danger },
-    loadMoreButton: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    reversedText: { fontSize: 12.5, fontWeight: '600', color: colors.danger },
+    loadMoreButton: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: card, ...hair },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
 
-    footer: { flexDirection: 'row', gap: spacing.sm + 2, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
-    actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: radius.pill },
-    actionIn: { backgroundColor: colors.success, shadowColor: colors.success, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.25, shadowRadius: 18, elevation: 4 },
-    actionOut: { backgroundColor: colors.accent, shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 18, elevation: 4 },
-    actionButtonText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '700' },
+    footer: { flexDirection: 'row', gap: spacing.sm + 2, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 16 },
+    actionIn: { backgroundColor: colors.success },
+    actionOut: { backgroundColor: colors.accent },
+    actionButtonText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '600' },
   });
 }

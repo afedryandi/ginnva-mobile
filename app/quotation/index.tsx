@@ -565,7 +565,7 @@ export default function QuotationScreen() {
 
   const summaryItems: { label: string; value: string }[] = [
     { label: 'Merek', value: selectedBrand || '-' },
-    { label: 'Tipe', value: selectedModel || '-' },
+    { label: 'Model', value: selectedModel || '-' },
     ...(selectedVariant ? [{ label: 'Varian', value: selectedVariant }] : []),
     { label: 'Toko', value: selectedStoreLabel || '-' },
     { label: 'Produk', value: selectedProducts.map((p) => productOptionLabel(p)).join(', ') || '-' },

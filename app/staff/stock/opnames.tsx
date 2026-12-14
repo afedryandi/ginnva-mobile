@@ -143,13 +143,8 @@ export default function StockOpnamesScreen() {
     }
   };
 
-  const neutralBg = isDark ? colors.surfaceElevated : '#efeff4';
   const statusTone = (s: OpnameRow['status']) =>
-    s === 'draft'
-      ? { fg: colors.warning, bg: colors.warningBg, icon: 'create-outline' as const }
-      : s === 'applied'
-        ? { fg: colors.success, bg: colors.successBg, icon: 'checkmark-done-outline' as const }
-        : { fg: colors.textMuted, bg: neutralBg, icon: 'trash-outline' as const };
+    s === 'draft' ? { fg: colors.warning } : s === 'applied' ? { fg: colors.success } : { fg: colors.textMuted };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
@@ -160,7 +155,7 @@ export default function StockOpnamesScreen() {
           <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={2}>Sesi Stok Opname</Text>
+          <Text style={styles.title} numberOfLines={2}>Sesi stok opname</Text>
           <Text style={styles.subtitle}>Ketuk sesi untuk melihat selisihnya</Text>
         </View>
       </View>
@@ -176,9 +171,7 @@ export default function StockOpnamesScreen() {
               <View style={styles.tabTop}>
                 <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>{f.label}</Text>
                 {count > 0 ? (
-                  <View style={[styles.tabCount, f.key === 'draft' && styles.tabCountAlert]}>
-                    <Text style={[styles.tabCountText, f.key === 'draft' && styles.tabCountTextAlert]}>{count}</Text>
-                  </View>
+                  <Text style={[styles.tabCountText, f.key === 'draft' && styles.tabCountTextAlert]}>{count}</Text>
                 ) : null}
               </View>
               <View style={[styles.tabBar, active && styles.tabBarActive]} />
@@ -192,7 +185,7 @@ export default function StockOpnamesScreen() {
       ) : error ? (
         <View style={styles.centerState}>
           <View style={styles.emptyIconWrap}>
-            <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+            <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
           </View>
           <Text style={styles.centerStateText}>{error}</Text>
         </View>
@@ -206,7 +199,7 @@ export default function StockOpnamesScreen() {
           ListEmptyComponent={
             <View style={styles.centerState}>
               <View style={styles.emptyIconWrap}>
-                <Ionicons name="clipboard-outline" size={34} color={colors.textMuted} />
+                <Ionicons name="clipboard-outline" size={28} color={colors.textMuted} />
               </View>
               <Text style={styles.emptyTitle}>Belum ada sesi</Text>
               <Text style={styles.centerStateText}>Sesi stok opname yang dikirim dari Hitung Stok akan muncul di sini.</Text>
@@ -228,28 +221,17 @@ export default function StockOpnamesScreen() {
                   <PressableScale onPress={() => toggle(item)} scaleTo={0.985} accessibilityRole="button" accessibilityState={{ expanded: open }}>
                     <View style={styles.rowTop}>
                       <Text style={styles.rowTitle} numberOfLines={1}>{item.number}</Text>
-                      <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
-                        <Ionicons name={tone.icon} size={13} color={tone.fg} />
-                        <Text style={[styles.statusText, { color: tone.fg }]}>{item.status_label}</Text>
-                      </View>
+                      <Text style={[styles.statusText, { color: tone.fg }]}>{item.status_label}</Text>
                     </View>
                     <Text style={styles.rowMeta} numberOfLines={1}>{[item.store, item.date, item.by].filter(Boolean).join(' · ')}</Text>
                     <View style={styles.statsRow}>
-                      <View style={styles.statChip}>
-                        <Ionicons name="cube-outline" size={14} color={colors.textSecondary} />
-                        <Text style={styles.statText}>{item.items_count} item</Text>
-                      </View>
-                      <View style={[styles.statChip, item.diff_count > 0 && { backgroundColor: colors.warningBg }]}>
-                        <Ionicons name="swap-vertical" size={14} color={item.diff_count > 0 ? colors.warning : colors.textSecondary} />
-                        <Text style={[styles.statText, item.diff_count > 0 && { color: colors.warning }]}>{item.diff_count} berselisih</Text>
-                      </View>
+                      <Text style={styles.statText}>{item.items_count} item</Text>
+                      <Text style={[styles.statText, item.diff_count > 0 && { color: colors.warning }]}>{item.diff_count} berselisih</Text>
                       <View style={{ flex: 1 }} />
                       <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
                     </View>
                     {item.cancel_reason ? (
-                      <View style={styles.cancelPill}>
-                        <Text style={styles.cancelText}>Dibuang: {item.cancel_reason}</Text>
-                      </View>
+                      <Text style={styles.cancelText}>Dibuang: {item.cancel_reason}</Text>
                     ) : null}
                   </PressableScale>
 
@@ -272,11 +254,9 @@ export default function StockOpnamesScreen() {
                                 </Text>
                                 {line.note ? <Text style={styles.lineNote}>{line.note}</Text> : null}
                               </View>
-                              <View style={[styles.deltaPill, { backgroundColor: down ? colors.dangerBg : up ? colors.successBg : neutralBg }]}>
-                                <Text style={[styles.deltaText, { color: down ? colors.danger : up ? colors.success : colors.textMuted }]}>
-                                  {up ? '+' : ''}{fmt(line.delta)}
-                                </Text>
-                              </View>
+                              <Text style={[styles.deltaText, { color: down ? colors.danger : up ? colors.success : colors.textMuted }]}>
+                                {up ? '+' : ''}{fmt(line.delta)}
+                              </Text>
                             </View>
                           );
                         })
@@ -294,63 +274,54 @@ export default function StockOpnamesScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.9, lineHeight: 32, color: colors.textPrimary },
+    title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, lineHeight: 32, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
 
-    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.xs, marginBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: line },
+    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.xs, marginBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     tab: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 8 },
     tabTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    tabText: { fontSize: 13.5, fontWeight: '700', color: colors.textMuted },
+    tabText: { fontSize: 13.5, fontWeight: '600', color: colors.textMuted },
     tabTextActive: { color: colors.textPrimary },
-    tabCount: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    tabCountAlert: { backgroundColor: colors.warningBg },
-    tabCountText: { fontSize: 11, fontWeight: '800', color: colors.textSecondary },
+    tabCountText: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     tabCountTextAlert: { color: colors.warning },
     tabBar: { height: 3, width: '60%', borderRadius: 2, backgroundColor: 'transparent' },
     tabBarActive: { backgroundColor: colors.accent },
 
     centerState: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xxl, flexGrow: 1 },
-    row: { padding: 16, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, ...shadow },
+    row: { padding: 18, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 22, ...hair },
     rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    rowTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    statusText: { fontSize: 11.5, fontWeight: '800' },
+    rowTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    statusText: { fontSize: 13, fontWeight: '600' },
     rowMeta: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, marginTop: 4 },
     statsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm + 2 },
-    statChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: chip },
-    statText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
-    cancelPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.dangerBg, marginTop: spacing.sm },
-    cancelText: { fontSize: 12, fontWeight: '700', color: colors.danger },
+    statText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginRight: spacing.sm },
+    cancelText: { fontSize: 12.5, fontWeight: '600', color: colors.danger, marginTop: spacing.sm },
 
-    detail: { marginTop: spacing.md, borderRadius: 18, backgroundColor: chip, paddingHorizontal: 14, paddingVertical: 4 },
+    detail: { marginTop: spacing.md, borderRadius: 16, backgroundColor: screenBg, ...hair, paddingHorizontal: 14, paddingVertical: 4 },
     line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 12 },
-    lineDivider: { borderTopWidth: 1, borderTopColor: line },
-    lineName: { fontSize: fontSize.sm, fontWeight: '800', letterSpacing: -0.1, color: colors.textPrimary },
+    lineDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    lineName: { fontSize: fontSize.sm, fontWeight: '600', letterSpacing: -0.1, color: colors.textPrimary },
     lineNums: { fontSize: 12, fontWeight: '500', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
     lineNote: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
-    deltaPill: { minWidth: 56, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
-    deltaText: { fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    deltaText: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
 
-    loadMore: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip, marginTop: spacing.xs },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    loadMore: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: card, ...hair, marginTop: spacing.xs },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
   });
 }

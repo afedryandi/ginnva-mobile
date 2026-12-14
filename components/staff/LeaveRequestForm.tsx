@@ -45,12 +45,16 @@ interface Props {
   leaveTypes: LeaveTypeOption[];
   cutiQuota: number;
   cutiUsed: number;
+  // Hari toko tutup (2026-11-30): tidak memotong jatah cuti. weekdays = nomor hari seperti Date.getDay() (0 = Minggu); dates = tanggal tutup khusus.
+  storeClosed?: { weekdays: number[]; dates: string[] };
 }
 
 // Sama persis LeaveRequest::MAX_DURATION_DAYS di backend (validasi cepat sisi app saja).
 const MAX_DURATION_DAYS = 30;
-// Sakit boleh diajukan susulan sampai sekian hari ke belakang; izin dan cuti harus sebelum hari H (sama dengan server).
+// Sakit boleh diajukan susulan sampai sekian hari ke belakang (sama dengan server). Izin dan cuti boleh susulan tanpa batas di server;
+// kalender di aplikasi menampilkan PAST_WINDOW_DAYS hari ke belakang.
 const SICK_BACKDATE_DAYS = 1;
+const PAST_WINDOW_DAYS = 366;
 const MAX_REASON = 1000;
 
 const CATEGORY_ICON: Record<LeaveTypeOption['category'], keyof typeof Ionicons.glyphMap> = {
@@ -132,7 +136,7 @@ function shortRange(start: Date, end: Date): string {
   return key(start) === key(end) ? fmt(start, true) : `${fmt(start, false)} – ${fmt(end, true)}`;
 }
 
-export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveTypes, cutiQuota, cutiUsed }: Props) {
+export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveTypes, cutiQuota, cutiUsed, storeClosed }: Props) {
   const { theme, colors } = useAppTheme();
   const isDark = theme === 'dark';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
@@ -195,13 +199,15 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
   const dayCount = daysBetween(startDate, endDate);
   const maxDays = type?.max_days || MAX_DURATION_DAYS;
   const tooLong = dayCount > maxDays;
-  // Hanya sakit yang boleh diajukan susulan (sama dengan LeaveRequest::SICK_BACKDATE_DAYS di server).
-  const daysBack = type?.category === 'sakit' ? SICK_BACKDATE_DAYS : 0;
+  // Sakit hanya boleh susulan sehari (sama dengan LeaveRequest::SICK_BACKDATE_DAYS di server). Izin dan cuti boleh tanggal lampau tanpa batas
+  // di server (2026-11-30); kalender menampilkan setahun ke belakang.
+  const daysBack = type?.category === 'sakit' ? SICK_BACKDATE_DAYS : PAST_WINDOW_DAYS;
 
-  // Berpindah dari sakit ke jenis lain saat tanggal sudah di masa lalu: kembali ke hari ini, karena hanya sakit yang boleh susulan.
+  // Berpindah ke sakit saat tanggal sudah lebih dari sehari lewat: kembali ke hari ini, karena sakit tidak boleh susulan jauh.
   useEffect(() => {
     const todayStart = startOfDay(new Date());
-    if (type && type.category !== 'sakit' && key(startDate) < key(todayStart)) {
+    const limit = key(addDays(todayStart, -SICK_BACKDATE_DAYS));
+    if (type?.category === 'sakit' && key(startDate) < limit) {
       setStartDate(todayStart);
       setEndDate(todayStart);
     }
@@ -209,7 +215,16 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
   const needsDocument = !!type && type.document_required_from_days !== null && dayCount >= type.document_required_from_days;
   const mayNeedDocumentLater = !!type && type.document_required_from_days !== null && !needsDocument;
   const remainingQuota = Math.max(0, cutiQuota - cutiUsed);
-  const afterQuota = remainingQuota - dayCount;
+  // Potongan jatah = hari kalender dikurangi hari toko tutup (sama dengan LeaveRequest::chargeableDaysBetween di server; server tetap penentu akhir).
+  const chargedDays = useMemo(() => {
+    let count = 0;
+    for (let d = startOfDay(startDate); key(d) <= key(endDate); d = addDays(d, 1)) {
+      const closed = !!storeClosed && (storeClosed.weekdays.includes(d.getDay()) || storeClosed.dates.includes(key(d)));
+      if (!closed) count += 1;
+    }
+    return count;
+  }, [startDate, endDate, storeClosed]);
+  const afterQuota = remainingQuota - chargedDays;
   const overQuota = !!type?.deducts_annual_quota && afterQuota < 0;
 
   const setDuration = (days: number) => {
@@ -358,18 +373,15 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
       >
         <Text style={styles.dateTileLabel}>{label}</Text>
         <Text style={styles.dateTileDay}>{date.getDate()}</Text>
-        <Text style={styles.dateTileMonth} numberOfLines={1}>{date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</Text>
+        <Text style={styles.dateTileMonth} numberOfLines={1}>{date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}</Text>
         <Text style={styles.dateTileWeekday} numberOfLines={1}>{date.toLocaleDateString('id-ID', { weekday: 'long' })}</Text>
       </Pressable>
     );
   };
 
-  // Judul kartu bagian: ubin ikon + nama, sama dengan formulir SPK.
-  const sectionHeader = (icon: keyof typeof Ionicons.glyphMap, title: string, right?: React.ReactNode) => (
+  // Judul kartu bagian: nama saja; ikon tidak ditampilkan supaya form lebih ringan (parameter dipertahankan agar pemanggil tidak berubah).
+  const sectionHeader = (_icon: keyof typeof Ionicons.glyphMap, title: string, right?: React.ReactNode) => (
     <View style={styles.sectionHeader}>
-      <View style={styles.sectionIcon}>
-        <Ionicons name={icon} size={18} color={accentText} />
-      </View>
       <Text style={styles.sectionTitle}>{title}</Text>
       {right}
     </View>
@@ -382,7 +394,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
           <Pressable onPress={onClose} hitSlop={12} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Tutup">
             <Ionicons name="close" size={22} color={colors.textSecondary} />
           </Pressable>
-          <Text style={styles.headerTitle} numberOfLines={1}>Ajukan Izin / Cuti</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>Ajukan izin atau cuti</Text>
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -411,7 +423,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
               accessibilityLabel={`Jenis: ${type?.name ?? 'belum dipilih'}. Ketuk untuk mengganti`}
             >
               <View style={styles.typeIcon}>
-                <Ionicons name={type ? leaveTypeIcon(type.name, type.category) : 'help-outline'} size={20} color={accentText} />
+                <Ionicons name={type ? leaveTypeIcon(type.name, type.category) : 'help-outline'} size={20} color={colors.textSecondary} />
               </View>
               <View style={styles.typeText}>
                 <Text style={styles.typeName} numberOfLines={1}>{type?.name ?? 'Pilih jenis'}</Text>
@@ -436,9 +448,9 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
             ))}
 
             <View style={styles.dateTiles}>
-              {dateTile('start', 'MULAI', startDate)}
+              {dateTile('start', 'Mulai', startDate)}
               <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
-              {dateTile('end', 'SELESAI', endDate)}
+              {dateTile('end', 'Selesai', endDate)}
             </View>
 
             <View style={styles.quickRow}>
@@ -492,7 +504,8 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
                 <Ionicons name="calendar-clear-outline" size={17} color={overQuota ? colors.danger : accentText} />
                 <Text style={[styles.noteText, overQuota && { color: colors.danger }]}>
                   Sisa jatah cuti {remainingQuota} hari.{' '}
-                  {overQuota ? `Pengajuan ${dayCount} hari melebihi jatah.` : `Setelah pengajuan ini tersisa ${afterQuota} hari.`}
+                  {chargedDays !== dayCount ? `Pengajuan ini memotong ${chargedDays} dari ${dayCount} hari (hari toko tutup tidak dihitung). ` : ''}
+                  {overQuota ? `Pengajuan ${chargedDays} hari melebihi jatah.` : `Setelah pengajuan ini tersisa ${afterQuota} hari.`}
                 </Text>
               </View>
             ) : null}
@@ -511,7 +524,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
                     return (
                       <Pressable key={c.value} style={[styles.categoryRow, active && styles.categoryRowActive]} onPress={() => setPCategory(c.value)} accessibilityRole="radio" accessibilityState={{ selected: active }}>
                         <View style={[styles.typeIcon, active && styles.typeIconActive]}>
-                          <Ionicons name={c.icon} size={20} color={active ? '#ffffff' : accentText} />
+                          <Ionicons name={c.icon} size={20} color={active ? '#ffffff' : colors.textSecondary} />
                         </View>
                         <Text style={styles.categoryLabel}>{c.label}</Text>
                         {active ? <Ionicons name="checkmark-circle" size={22} color={colors.accent} /> : null}
@@ -577,7 +590,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
           {mode === 'full' ? (
           <View style={styles.section}>
             {sectionHeader('attach-outline', 'Lampiran', needsDocument ? (
-              <View style={styles.requiredBadge}><Text style={styles.requiredBadgeText}>WAJIB</Text></View>
+              <View style={styles.requiredBadge}><Text style={styles.requiredBadgeText}>Wajib</Text></View>
             ) : undefined)}
             {mayNeedDocumentLater ? (
               <Text style={styles.attachHint}>Wajib bila {type?.name} {type?.document_required_from_days} hari atau lebih.</Text>
@@ -602,7 +615,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
             ) : (
               <Pressable style={[styles.attachButton, needsDocument && styles.attachButtonRequired]} onPress={pickAttachment} accessibilityRole="button">
                 <View style={styles.attachIcon}>
-                  <Ionicons name="cloud-upload-outline" size={22} color={accentText} />
+                  <Ionicons name="cloud-upload-outline" size={22} color={colors.textSecondary} />
                 </View>
                 <Text style={styles.attachButtonText}>
                   {type?.category === 'sakit' ? 'Unggah surat dokter' : 'Unggah dokumen pendukung'}
@@ -631,7 +644,6 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
             ) : (
               <>
                 <Text style={styles.submitText}>Kirim</Text>
-                <Ionicons name="paper-plane-outline" size={18} color="#ffffff" />
               </>
             )}
           </PressableScale>
@@ -656,7 +668,7 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
                     accessibilityState={{ selected: active }}
                   >
                     <View style={[styles.typeIcon, active && styles.typeIconActive]}>
-                      <Ionicons name={leaveTypeIcon(t.name, t.category)} size={20} color={active ? '#ffffff' : accentText} />
+                      <Ionicons name={leaveTypeIcon(t.name, t.category)} size={20} color={active ? '#ffffff' : colors.textSecondary} />
                     </View>
                     <View style={styles.typeText}>
                       <Text style={styles.typeName}>{t.name}</Text>
@@ -676,27 +688,23 @@ export default function LeaveRequestForm({ visible, onClose, onSubmitted, leaveT
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman Izin & Cuti, Beranda, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
-
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     closeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
     content: { paddingHorizontal: 20, paddingBottom: spacing.xl, gap: 16 },
 
-    modeRow: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.pill, backgroundColor: chip },
-    modeOption: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-    modeOptionActive: { backgroundColor: card, ...shadow },
-    modeOptionText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textMuted },
+    modeRow: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: chip },
+    modeOption: { flex: 1, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    modeOptionActive: { backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    modeOptionText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted },
     modeOptionTextActive: { color: colors.textPrimary },
     categoryList: { gap: 8 },
     categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: chip },
@@ -711,14 +719,13 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     timeLabel: { textAlign: 'center', fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
     timeInput: { height: 48, padding: 0, textAlign: 'center', fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
 
-    section: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    section: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    sectionIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
     select: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: chip },
     selectOpen: { borderColor: colors.accent },
-    typeIcon: { width: 40, height: 40, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    typeIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? colors.bg : '#ffffff' },
     typeIconActive: { backgroundColor: colors.accent },
     typeText: { flex: 1, gap: 2 },
     typeName: { fontSize: fontSize.base, fontWeight: '700', color: colors.textPrimary },
@@ -728,15 +735,15 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     noteDanger: { backgroundColor: colors.dangerBg },
     noteText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 18, color: colors.textSecondary },
 
-    durationPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    durationPillBad: { backgroundColor: colors.dangerBg },
-    durationText: { fontSize: 12.5, fontWeight: '800', color: accentText, fontVariant: ['tabular-nums'] },
+    durationPill: { paddingLeft: 8 },
+    durationPillBad: {},
+    durationText: { fontSize: 14, fontWeight: '600', color: accentText, fontVariant: ['tabular-nums'] },
 
     dateTiles: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dateTile: { flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: chip },
     dateTileOpen: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    dateTileLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: colors.textMuted },
-    dateTileDay: { fontSize: 38, fontWeight: '800', letterSpacing: -1.2, lineHeight: 44, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    dateTileLabel: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
+    dateTileDay: { fontSize: 36, fontWeight: '700', letterSpacing: -1, lineHeight: 42, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     dateTileMonth: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary, textTransform: 'capitalize' },
     dateTileWeekday: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
 
@@ -751,44 +758,43 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     textArea: { minHeight: 104, padding: 0, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
     counter: { alignSelf: 'flex-end', fontSize: 11.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
-    requiredBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-    requiredBadgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: colors.danger },
+    requiredBadge: { paddingLeft: 8 },
+    requiredBadgeText: { fontSize: 13, fontWeight: '600', color: colors.danger },
     attachHint: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
     attachButton: {
       alignItems: 'center', gap: 4, paddingVertical: 22, borderRadius: 20,
       borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong, backgroundColor: 'transparent',
     },
     attachButtonRequired: { borderColor: colors.danger },
-    attachIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 4, backgroundColor: colors.accentSoft },
+    attachIcon: { marginBottom: 4 },
     attachButtonText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
     attachButtonSub: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
     attachmentCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: chip },
     attachmentThumb: { width: 52, height: 52, borderRadius: 16 },
-    attachmentPdf: { backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    attachmentPdf: { backgroundColor: isDark ? colors.bg : '#ffffff', alignItems: 'center', justifyContent: 'center' },
     attachmentInfo: { flex: 1, gap: 2 },
     attachmentName: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
     attachmentKind: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
 
     footer: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: 20, paddingTop: 12,
-      borderTopWidth: 1, borderTopColor: line, backgroundColor: screenBg,
+      borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line, backgroundColor: screenBg,
     },
     summary: { flex: 1, gap: 2 },
-    summaryTitle: { fontSize: fontSize.sm + 1, fontWeight: '800', color: colors.textPrimary },
+    summaryTitle: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
     summarySub: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 132, height: 52, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.26, shadowRadius: 16, elevation: 4,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 132, height: 52, paddingHorizontal: 24, borderRadius: 18, backgroundColor: colors.accent,
     },
     submitDisabled: { opacity: 0.55 },
     submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
 
     // Pilih jenis (lembar bawah)
     menuOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    menuSheet: { maxHeight: '78%', paddingHorizontal: 20, paddingTop: 12, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: isDark ? colors.bg : '#ffffff' },
+    menuSheet: { maxHeight: '78%', paddingHorizontal: 20, paddingTop: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: isDark ? colors.bg : '#ffffff' },
     menuHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14, backgroundColor: colors.borderStrong },
-    menuTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginBottom: 8, color: colors.textPrimary },
+    menuTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 8, color: colors.textPrimary },
     menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20 },
-    menuItemActive: { backgroundColor: colors.accentSoft },
+    menuItemActive: { backgroundColor: chip },
   });
 }

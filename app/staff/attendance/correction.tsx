@@ -48,10 +48,10 @@ interface CorrectionRecord {
 }
 
 const STATUS_META: Record<CorrectionRecord['status'], { label: string; color: keyof typeof darkColors; bg: keyof typeof darkColors }> = {
-  pending: { label: 'Menunggu Persetujuan', color: 'warning', bg: 'warningBg' },
+  pending: { label: 'Menunggu persetujuan', color: 'warning', bg: 'warningBg' },
   approved: { label: 'Disetujui', color: 'success', bg: 'successBg' },
   rejected: { label: 'Ditolak', color: 'danger', bg: 'dangerBg' },
-  cancelled: { label: 'Dibatalkan Sendiri', color: 'textMuted', bg: 'surfaceElevated' },
+  cancelled: { label: 'Dibatalkan sendiri', color: 'textMuted', bg: 'surfaceElevated' },
 };
 
 interface ExistingAttendance {
@@ -149,10 +149,10 @@ export default function StaffAttendanceCorrectionScreen() {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
 
   const handleCancel = useCallback((request: CorrectionRecord) => {
-    Alert.alert('Batalkan Pengajuan', `Batalkan pengajuan koreksi tanggal ${formatDateShort(request.date)}?`, [
+    Alert.alert('Batalkan pengajuan', `Batalkan pengajuan koreksi tanggal ${formatDateShort(request.date)}?`, [
       { text: 'Tidak', style: 'cancel' },
       {
-        text: 'Ya, Batalkan', style: 'destructive', onPress: async () => {
+        text: 'Ya, batalkan', style: 'destructive', onPress: async () => {
           setCancellingId(request.id);
           try {
             await staffApiFetch(`/api/staff/attendance/corrections/${request.id}/cancel`, { method: 'POST' });
@@ -281,9 +281,6 @@ export default function StaffAttendanceCorrectionScreen() {
               {/* Tanggal */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name="calendar-outline" size={18} color={accentText} />
-                  </View>
                   <Text style={styles.sectionTitle}>Tanggal yang dikoreksi</Text>
                 </View>
 
@@ -314,7 +311,7 @@ export default function StaffAttendanceCorrectionScreen() {
                       {existingAttendance.clock_in_at || existingAttendance.clock_out_at
                         ? ` (${formatTime(existingAttendance.clock_in_at)}–${formatTime(existingAttendance.clock_out_at)})`
                         : ''}
-                      . Mengajukan koreksi akan MENIMPA data ini kalau disetujui.
+                      . Kalau koreksi disetujui, data ini akan tertimpa.
                     </Text>
                   </View>
                 ) : null}
@@ -323,18 +320,12 @@ export default function StaffAttendanceCorrectionScreen() {
               {/* Jam */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name="time-outline" size={18} color={accentText} />
-                  </View>
                   <Text style={styles.sectionTitle}>Jam yang benar</Text>
                 </View>
 
                 <View style={styles.timeRow}>
                   <View style={styles.timeTile}>
-                    <View style={styles.timeTileTop}>
-                      <Ionicons name="log-in-outline" size={16} color={colors.textMuted} />
-                      <Text style={styles.timeLabel}>Masuk</Text>
-                    </View>
+                    <Text style={styles.timeLabel}>Masuk</Text>
                     <AppTextInput
                       style={[styles.timeInput, isInvalidTime(clockInTime) && { color: colors.danger }]}
                       value={clockInTime}
@@ -346,10 +337,7 @@ export default function StaffAttendanceCorrectionScreen() {
                     />
                   </View>
                   <View style={styles.timeTile}>
-                    <View style={styles.timeTileTop}>
-                      <Ionicons name="log-out-outline" size={16} color={colors.textMuted} />
-                      <Text style={styles.timeLabel}>Keluar</Text>
-                    </View>
+                    <Text style={styles.timeLabel}>Keluar</Text>
                     <AppTextInput
                       style={[styles.timeInput, isInvalidTime(clockOutTime) && { color: colors.danger }]}
                       value={clockOutTime}
@@ -367,9 +355,6 @@ export default function StaffAttendanceCorrectionScreen() {
               {/* Alasan */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name="chatbox-ellipses-outline" size={18} color={accentText} />
-                  </View>
                   <Text style={styles.sectionTitle}>Alasan</Text>
                 </View>
                 <AppTextInput
@@ -395,7 +380,7 @@ export default function StaffAttendanceCorrectionScreen() {
                 <View style={styles.row}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowDate}>{formatDateShort(item.date)}</Text>
-                    <View style={[styles.statusPill, { backgroundColor: colors[meta.bg] }]}>
+                    <View style={styles.statusPill}>
                       <View style={[styles.statusDot, { backgroundColor: tone }]} />
                       <Text style={[styles.statusText, { color: tone }]}>{meta.label}</Text>
                     </View>
@@ -456,8 +441,7 @@ export default function StaffAttendanceCorrectionScreen() {
               <ActivityIndicator color="#ffffff" />
             ) : (
               <>
-                <Ionicons name="paper-plane-outline" size={20} color="#ffffff" />
-                <Text style={styles.submitText}>Kirim Pengajuan</Text>
+                <Text style={styles.submitText}>Kirim pengajuan</Text>
               </>
             )}
           </PressableScale>
@@ -469,76 +453,67 @@ export default function StaffAttendanceCorrectionScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda, Izin & Cuti, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
-
   return StyleSheet.create({
     flex: { flex: 1 },
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    title: { flex: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xl },
     headerBlock: { gap: 16, marginBottom: 14 },
-    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.danger, lineHeight: 20 },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.danger, lineHeight: 20 },
 
-    section: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    section: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    sectionIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
-    dateStepper: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 20, backgroundColor: chip },
-    stepButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: card },
+    dateStepper: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 18, backgroundColor: chip },
+    stepButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     stepButtonDisabled: { opacity: 0.5 },
-    dateText: { flex: 1, textAlign: 'center', fontSize: fontSize.sm + 1, fontWeight: '700', lineHeight: 21, color: colors.textPrimary, textTransform: 'capitalize' },
+    dateText: { flex: 1, textAlign: 'center', fontSize: fontSize.sm + 1, fontWeight: '600', lineHeight: 21, color: colors.textPrimary, textTransform: 'capitalize' },
     existingBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.warningBg },
     existingBannerText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 18, color: colors.warning },
 
     timeRow: { flexDirection: 'row', gap: 12 },
-    timeTile: { flex: 1, gap: 6, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 20, backgroundColor: chip },
-    timeTileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-    timeLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
-    timeInput: { height: 48, padding: 0, textAlign: 'center', fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    timeTile: { flex: 1, gap: 6, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 18, backgroundColor: chip },
+    timeLabel: { textAlign: 'center', fontSize: 13, fontWeight: '600', color: colors.textMuted },
+    timeInput: { height: 48, padding: 0, textAlign: 'center', fontSize: 30, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     hint: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
 
-    textArea: { minHeight: 104, padding: 14, borderRadius: 20, backgroundColor: chip, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
+    textArea: { minHeight: 104, padding: 14, borderRadius: 18, backgroundColor: chip, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
 
-    historyTitle: { marginTop: 6, fontSize: 13, fontWeight: '800', letterSpacing: 0.4, color: colors.textMuted },
+    historyTitle: { marginTop: 6, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
 
-    row: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    row: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-    rowDate: { flexShrink: 1, fontSize: fontSize.base + 1, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 12, fontWeight: '800' },
-    rowTimes: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: chip },
+    rowDate: { flexShrink: 1, fontSize: fontSize.base + 1, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusText: { fontSize: 13, fontWeight: '600' },
+    rowTimes: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: chip },
     rowTimeCell: { flex: 1, gap: 2 },
     rowTimeDivider: { width: 1, alignSelf: 'stretch', marginHorizontal: 14, backgroundColor: line },
-    rowTimeLabel: { fontSize: 11.5, fontWeight: '700', color: colors.textMuted },
-    rowTimeValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    rowTimeLabel: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+    rowTimeValue: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     rowReason: { fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textSecondary },
-    noteBox: { gap: 2, padding: 14, borderRadius: 18, backgroundColor: chip },
-    noteLabel: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
+    noteBox: { gap: 2, padding: 14, borderRadius: 16, backgroundColor: chip },
+    noteLabel: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
     noteText: { fontSize: fontSize.sm, lineHeight: 20, color: colors.textSecondary },
-    cancelButton: { alignSelf: 'flex-start', minWidth: 44, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
-    cancelButtonText: { fontSize: 12.5, fontWeight: '800', color: colors.danger },
+    cancelButton: { alignSelf: 'flex-start', minWidth: 44, height: 36, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.danger },
+    cancelButtonText: { fontSize: 13, fontWeight: '600', color: colors.danger },
 
     emptyState: { alignItems: 'center', gap: 8, paddingVertical: spacing.xl },
     emptyText: { fontSize: fontSize.sm, fontWeight: '500', textAlign: 'center', color: colors.textMuted },
 
-    footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
-    submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
+    footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    submit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 54, borderRadius: 18, backgroundColor: colors.accent },
     submitDisabled: { opacity: 0.5 },
     submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
   });

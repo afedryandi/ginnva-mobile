@@ -10,7 +10,7 @@ import {
   Animated,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useRootNavigationState } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -69,7 +69,7 @@ const TIME_SLOTS = [
 // Daftar cadangan kalau katalog layanan gagal dimuat (tanpa harga): booking tetap bisa dikirim.
 const FALLBACK_SERVICES: BookingService[] = [
   { key: 'kaca_film', label: 'Kaca Film (Window Film)', description: 'Kaca film untuk kenyamanan, privasi, dan penolak panas.', capacity_category: 'berat', estimated_duration_days: 1, price: null },
-  { key: 'ppf', label: 'Pelindung Cat (PPF)', description: 'Lapisan pelindung cat dari baret, goresan halus, dan batu kerikil.', capacity_category: 'berat', estimated_duration_days: 3, price: null },
+  { key: 'ppf', label: 'Pelindung Cat (PPF)', description: 'Lapisan pelindung cat dari baret, goresan halus, dan batu kerikil.', capacity_category: 'berat', estimated_duration_days: 4, price: null },
   { key: 'detailing', label: 'Detailing', description: 'Perawatan menyeluruh interior dan eksterior.', capacity_category: 'ringan', estimated_duration_days: 1, price: null },
   { key: 'premium_wash', label: 'Premium Wash', description: 'Cuci premium dengan perawatan detail.', capacity_category: 'ringan', estimated_duration_days: 1, price: null },
 ];
@@ -205,7 +205,12 @@ export default function BookingScreen() {
 
   const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? null;
 
+  // Buka /booking langsung (muat ulang di web atau tautan) bisa menjalankan efek ini sebelum Root Layout terpasang; navigasi saat itu melempar
+  // "Attempted to navigate before mounting the Root Layout". Tunggu sampai navigator siap.
+  const rootNavigationKey = useRootNavigationState()?.key;
+
   useEffect(() => {
+    if (!rootNavigationKey) return;
     if (!isLoggedIn) {
       router.replace('/auth/login' as never);
       return;
@@ -227,7 +232,7 @@ export default function BookingScreen() {
       })
       .catch(() => setStoresError(true))
       .finally(() => setStoresLoading(false));
-  }, [isLoggedIn, storesReload]);
+  }, [isLoggedIn, storesReload, rootNavigationKey]);
 
   // Kendaraan Saya: dimuat saat layar dibuka (dan setelah menambah kendaraan). Kendaraan utama (atau satu-satunya)
   // terpilih otomatis supaya pelanggan langsung bisa lanjut.
@@ -368,7 +373,6 @@ export default function BookingScreen() {
   const chosenServices = services.filter((s) => selectedKeys.includes(s.key));
   // Hanya layanan ringan (Detailing/Premium Wash): jam kedatangan wajib dan kapasitasnya per slot jam.
   const isLight = !otherSelected && chosenServices.length > 0 && chosenServices.every((s) => s.capacity_category === 'ringan');
-  const estimateDays = chosenServices.reduce((max, s) => Math.max(max, serviceDays(s)), 0);
 
   useEffect(() => {
     if (!isLight || !selectedStoreId || !preferredDate) {
@@ -608,7 +612,6 @@ export default function BookingScreen() {
           {stepIndex === 1 && (
             <FadeInUp key="step1">
               <Text style={styles.stepTitle}>Pilih kendaraan</Text>
-              <Text style={styles.stepHint}>Pilih mobil yang akan dikerjakan. Toko memakai data ini untuk menyiapkan pengerjaan.</Text>
 
               {vehiclesLoading ? (
                 <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.md }} />
@@ -656,13 +659,11 @@ export default function BookingScreen() {
           {stepIndex === 2 && (
             <FadeInUp key="step2">
               <Text style={styles.stepTitle}>Pilih layanan</Text>
-              <Text style={styles.stepHint}>Pilih satu atau lebih layanan. Harga dan jadwal dikonfirmasi oleh toko.</Text>
               {servicesLoading ? <Text style={styles.stepHint}>Memuat layanan...</Text> : null}
 
               <View style={styles.optionList}>
                 {services.filter((s) => !(ADDON_KEYS.includes(s.key) && (hasKaca || hasPpf))).map((s) => {
                   const active = selectedKeys.includes(s.key);
-                  const days = s.key === 'ppf' && active ? serviceDays(s) : s.estimated_duration_days;
                   return (
                     <React.Fragment key={s.key}>
                       <PressableScale
@@ -677,10 +678,6 @@ export default function BookingScreen() {
                         <View style={{ flex: 1, gap: 4 }}>
                           <Text style={styles.optionTitle}>{s.label}</Text>
                           <Text style={styles.optionDesc}>{s.description}</Text>
-                          <View style={styles.durationChip}>
-                            <Ionicons name="time-outline" size={12} color={colors.textSecondary} />
-                            <Text style={styles.durationText}>{days > 1 ? `±${days} hari kerja` : 'Selesai dalam 1 hari'}</Text>
-                          </View>
                         </View>
                         <View style={[styles.check, active && styles.radioActive]}>
                           {active ? <Ionicons name="checkmark" size={14} color="#ffffff" /> : null}
@@ -706,7 +703,6 @@ export default function BookingScreen() {
                                 </View>
                                 <View style={{ flex: 1 }}>
                                   <Text style={styles.addonTitle}>{a.label}</Text>
-                                  <Text style={styles.addonSub}>{a.estimated_duration_days > 1 ? `±${a.estimated_duration_days} hari kerja` : 'Selesai dalam 1 hari'}</Text>
                                 </View>
                                 <View style={[styles.check, on && styles.radioActive]}>
                                   {on ? <Ionicons name="checkmark" size={14} color="#ffffff" /> : null}
@@ -837,7 +833,6 @@ export default function BookingScreen() {
                   { icon: 'construct-outline', label: 'Layanan', value: serviceSummary },
                   { icon: 'calendar-outline', label: 'Tanggal', value: selectedDateLabel },
                   { icon: 'time-outline', label: 'Jam', value: preferredTime || 'Tidak ada preferensi' },
-                  ...(estimateDays > 0 ? [{ icon: 'hourglass-outline', label: 'Perkiraan lama', value: estimateDays > 1 ? `±${estimateDays} hari kerja` : '1 hari' }] : []),
                 ] as { icon: IconName; label: string; value: string }[]).map((row, i) => (
                   <View key={row.label} style={[styles.summaryRow, i > 0 && styles.summaryDivider]}>
                     <View style={styles.summaryIcon}>
@@ -896,10 +891,6 @@ export default function BookingScreen() {
                   </View>
                 </>
               )}
-              <Text style={styles.footnote}>
-                Pembatalan atau pindah jadwal bisa diajukan dari menu Booking Saya. Tim toko akan mengonfirmasi jadwal dan menyampaikan harga.
-              </Text>
-
               {submitError ? <AuthNotice kind="error" message={submitError} /> : null}
             </FadeInUp>
           )}
@@ -987,8 +978,6 @@ function createStyles(colors: typeof darkColors) {
     radioActive: { borderColor: colors.accent, backgroundColor: colors.accent },
     plate: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1.5, borderColor: colors.textPrimary, backgroundColor: colors.bg },
     plateText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.textPrimary },
-    durationChip: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.bg },
-    durationText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
     addVehicle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent },
     addVehicleText: { fontSize: 14, fontWeight: '800', color: colors.accent },
 
@@ -1002,7 +991,6 @@ function createStyles(colors: typeof darkColors) {
     addonRowActive: { borderColor: colors.accent },
     addonIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
     addonTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
-    addonSub: { fontSize: 12, color: colors.textSecondary, marginTop: 1 },
     areaHint: { fontSize: 12, fontWeight: '600', color: colors.danger },
     onAccent: { color: '#ffffff' },
 

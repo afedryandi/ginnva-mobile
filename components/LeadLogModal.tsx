@@ -21,7 +21,7 @@ import { useAppTheme } from '@/lib/theme-context';
 const CHANNELS = [
   { key: 'whatsapp', label: 'WhatsApp' },
   { key: 'telepon', label: 'Telepon' },
-  { key: 'walk_in', label: 'Datang Langsung' },
+  { key: 'walk_in', label: 'Datang langsung' },
   { key: 'instagram_dm', label: 'DM Instagram' },
   { key: 'lainnya', label: 'Lainnya' },
 ] as const;
@@ -95,6 +95,13 @@ export default function LeadLogModal({ visible, onClose, onSaved }: Props) {
     }
   };
 
+  const Label = ({ text, required }: { text: string; required?: boolean }) => (
+    <View style={styles.labelRow}>
+      <Text style={styles.label}>{text}</Text>
+      {required ? <Text style={styles.required}>Wajib</Text> : null}
+    </View>
+  );
+
   const Chips = ({ items, value, onPick }: { items: readonly { key: string; label: string }[]; value: string | null; onPick: (k: string | null) => void }) => (
     <View style={styles.chipWrap}>
       {items.map((it) => (
@@ -116,7 +123,7 @@ export default function LeadLogModal({ visible, onClose, onSaved }: Props) {
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Catat Lead</Text>
+            <Text style={styles.title}>Catat lead</Text>
             <Text style={styles.subtitle}>Dari WhatsApp, telepon, DM, atau datang langsung</Text>
           </View>
           <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Tutup" hitSlop={8}>
@@ -126,19 +133,19 @@ export default function LeadLogModal({ visible, onClose, onSaved }: Props) {
 
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            <Text style={styles.label}>Dari mana lead ini datang? *</Text>
+            <Label text="Dari mana lead ini datang" required />
             <Chips items={CHANNELS} value={channel} onPick={setChannel} />
 
-            <Text style={styles.label}>Nama *</Text>
+            <Label text="Nama" required />
             <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Nama pelanggan" placeholderTextColor={colors.textMuted} maxLength={255} />
 
-            <Text style={styles.label}>Kontak (HP atau email) *</Text>
+            <Label text="Kontak (HP atau email)" required />
             <TextInput style={styles.input} value={contact} onChangeText={setContact} placeholder="08xxxxxxxxxx" placeholderTextColor={colors.textMuted} keyboardType="default" maxLength={255} />
 
-            <Text style={styles.label}>Minat</Text>
+            <Label text="Minat" />
             <Chips items={INTERESTS} value={interest} onPick={setInterest} />
 
-            <Text style={styles.label}>Yang ditanyakan</Text>
+            <Label text="Yang ditanyakan" />
             <TextInput
               style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
               value={message}
@@ -149,14 +156,14 @@ export default function LeadLogModal({ visible, onClose, onSaved }: Props) {
               maxLength={2000}
             />
 
-            <Text style={styles.label}>Kampanye / iklan (bila tahu)</Text>
-            <TextInput style={styles.input} value={campaign} onChangeText={setCampaign} placeholder="mis. nama iklan Instagram yang disebut pelanggan" placeholderTextColor={colors.textMuted} maxLength={150} />
+            <Label text="Kampanye atau iklan (bila tahu)" />
+            <TextInput style={styles.input} value={campaign} onChangeText={setCampaign} placeholder="Mis. nama iklan Instagram yang disebut pelanggan" placeholderTextColor={colors.textMuted} maxLength={150} />
           </ScrollView>
         </KeyboardAvoidingView>
 
         <View style={styles.footer}>
           <PressableScale onPress={save} disabled={!canSave} style={[styles.save, !canSave && { opacity: 0.4 }]} accessibilityRole="button">
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Simpan Lead</Text>}
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Simpan lead</Text>}
           </PressableScale>
         </View>
       </SafeAreaView>
@@ -165,33 +172,32 @@ export default function LeadLogModal({ visible, onClose, onSaved }: Props) {
 }
 
 const createStyles = (colors: typeof darkColors, isDark: boolean) => {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
-    subtitle: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, marginTop: 2 },
-    closeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
+    subtitle: { fontSize: 13, fontWeight: '400', color: colors.textMuted, marginTop: 2 },
+    closeButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     body: { paddingHorizontal: 20, paddingBottom: spacing.xl },
-    label: { color: colors.textMuted, fontWeight: '700', fontSize: 13, marginTop: spacing.lg, marginBottom: spacing.sm, marginLeft: 4 },
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.lg, marginBottom: spacing.sm, marginLeft: 4 },
+    label: { color: colors.textSecondary, fontWeight: '500', fontSize: 14 },
+    required: { color: colors.danger, fontWeight: '500', fontSize: 13 },
     input: {
-      borderRadius: 18, paddingHorizontal: 16, paddingVertical: Platform.OS === 'ios' ? 14 : 12,
-      color: colors.textPrimary, backgroundColor: card, borderWidth: 1, borderColor: line, fontSize: fontSize.sm,
+      borderRadius: 16, paddingHorizontal: 16, paddingVertical: Platform.OS === 'ios' ? 14 : 12,
+      color: colors.textPrimary, backgroundColor: card, ...hair, fontSize: fontSize.sm + 1,
     },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    chip: { minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    chipOn: { backgroundColor: colors.accent },
-    chipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
+    chip: { minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { color: colors.textSecondary, fontSize: 13.5, fontWeight: '600' },
     chipTextOn: { color: '#ffffff' },
-    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
-    save: {
-      height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
-    saveText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.base },
+    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    save: { height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.accent },
+    saveText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.base },
   });
 };

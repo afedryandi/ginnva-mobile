@@ -15,6 +15,9 @@ export interface SpkOption {
   spk_number: string;
   customer_name: string | null;
   vehicle_brand?: string | null;
+  vehicle_model?: string | null;
+  vehicle_variant?: string | null;
+  vehicle_year?: string | number | null;
   vehicle_plate?: string | null;
   booking_id?: number | null;
   checked_out_at?: string | null;
@@ -35,10 +38,12 @@ interface Props {
   borderColor?: string;
   /** Alamat daftar SPK; bawaan untuk memo. Catat Pemakaian roll memakai daftar tokonya sendiri. */
   endpoint?: string;
+  /** Hanya memilih dari daftar (tanpa mengetik nomor bebas): dipakai memo barang sejak SPK wajib terdaftar. */
+  pickOnly?: boolean;
   colors: typeof darkColors;
 }
 
-export default function SpkPicker({ number, onChangeNumber, linked, onPick, storeId, requireStore, borderColor, endpoint = '/api/staff/memos/spks', colors }: Props) {
+export default function SpkPicker({ number, onChangeNumber, linked, onPick, storeId, requireStore, borderColor, endpoint = '/api/staff/memos/spks', pickOnly = false, colors }: Props) {
   const styles = useMemo(() => createStyles(colors, borderColor ?? colors.border), [colors, borderColor]);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -74,12 +79,14 @@ export default function SpkPicker({ number, onChangeNumber, linked, onPick, stor
   return (
     <View>
       {/* Garis fokus dipasang di kolom gabungan (bukan di kotak ketik), supaya sudut membulat tetap utuh dan tidak ada garis di sisi kiri saja. */}
-      <View style={[styles.field, focused && styles.fieldFocused]}>
+      <Pressable style={[styles.field, focused && styles.fieldFocused]} onPress={pickOnly ? () => setOpen((o) => !o) : undefined} accessible={false}>
         <TextInput
           style={styles.fieldInput}
+          editable={!pickOnly}
+          pointerEvents={pickOnly ? 'none' : 'auto'}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder="Ketik Nomor SPK"
+          placeholder={pickOnly ? 'Pilih SPK' : 'Ketik Nomor SPK'}
           placeholderTextColor={colors.textMuted}
           value={number}
           onChangeText={onChangeNumber}
@@ -94,7 +101,7 @@ export default function SpkPicker({ number, onChangeNumber, linked, onPick, stor
         >
           <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
         </Pressable>
-      </View>
+      </Pressable>
 
       {linked ? (
         <View style={styles.linkedRow}>
@@ -124,7 +131,7 @@ export default function SpkPicker({ number, onChangeNumber, linked, onPick, stor
               ) : error ? (
                 <Text style={[styles.hint, { color: colors.danger }]}>{error}</Text>
               ) : results.length === 0 ? (
-                <Text style={styles.hint}>Tidak ada SPK yang cocok. Nomor SPK bisa juga diketik langsung di kolom.</Text>
+                <Text style={styles.hint}>{pickOnly ? 'Tidak ada SPK yang cocok.' : 'Tidak ada SPK yang cocok. Nomor SPK bisa juga diketik langsung di kolom.'}</Text>
               ) : (
                 // Daftar dibatasi tingginya dan bisa digulir sendiri (alasannya sama dengan BookingPicker).
                 <ScrollView style={styles.list} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
@@ -141,7 +148,7 @@ export default function SpkPicker({ number, onChangeNumber, linked, onPick, stor
                       <View style={{ flex: 1 }}>
                         <Text style={styles.rowTitle}>{s.spk_number}{s.customer_name ? ` — ${s.customer_name}` : ''}</Text>
                         <Text style={styles.rowMeta} numberOfLines={1}>
-                          {[s.vehicle_brand, s.vehicle_plate].filter(Boolean).join(' · ') || 'Tanpa info kendaraan'}
+                          {[[s.vehicle_brand, s.vehicle_model, s.vehicle_variant].filter(Boolean).join(' '), s.vehicle_plate].filter(Boolean).join(' · ') || 'Tanpa info kendaraan'}
                           {s.checked_out_at ? ' · Selesai' : ' · Dikerjakan'}
                         </Text>
                       </View>

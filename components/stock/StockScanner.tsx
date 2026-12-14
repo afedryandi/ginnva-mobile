@@ -53,6 +53,12 @@ export default function StockScanner({ countMode = false, type, showManualInput 
       return;
     }
 
+    // Hitung gulungan PPF/WF: kode (QR kardus INV-xxx atau kode gulungan) dikembalikan ke layar Hitung, yang mencocokkannya ke daftar gulungan.
+    if (countMode && type === 'rolls') {
+      router.replace({ pathname: '/staff/stock/count', params: { type: 'rolls', scanCode: code } } as never);
+      return;
+    }
+
     try {
       const res = await staffApiFetch<ScanResult>(`/api/staff/stock-scan?code=${encodeURIComponent(code)}`);
       const kind = res.data.type === 'raw_material' ? 'materials' : 'consumables';
@@ -95,7 +101,6 @@ export default function StockScanner({ countMode = false, type, showManualInput 
       <View style={styles.scannerWrap}>
         {message ? (
           <View style={styles.banner}>
-            <Ionicons name="information-circle" size={18} color={colors.warning} />
             <Text style={styles.bannerText}>{message}</Text>
           </View>
         ) : null}
@@ -103,7 +108,7 @@ export default function StockScanner({ countMode = false, type, showManualInput 
         {!permission?.granted ? (
           <View style={styles.permissionState}>
             <View style={styles.permissionIcon}>
-              <Ionicons name="camera-outline" size={32} color="#ffffff" />
+              <Ionicons name="camera-outline" size={26} color="#ffffff" />
             </View>
             <Text style={styles.permissionText}>
               {permission && !permission.canAskAgain
@@ -111,17 +116,17 @@ export default function StockScanner({ countMode = false, type, showManualInput 
                 : 'Aplikasi butuh izin kamera untuk memindai label.'}
             </Text>
             <PressableScale style={styles.retryButton} onPress={permission && !permission.canAskAgain ? Linking.openSettings : requestPermission}>
-              <Text style={styles.retryText}>{permission && !permission.canAskAgain ? 'Buka Pengaturan' : 'Izinkan Kamera'}</Text>
+              <Text style={styles.retryText}>{permission && !permission.canAskAgain ? 'Buka pengaturan' : 'Izinkan kamera'}</Text>
             </PressableScale>
           </View>
         ) : cameraError ? (
           <View style={styles.permissionState}>
             <View style={styles.permissionIcon}>
-              <Ionicons name="alert-circle-outline" size={32} color="#ffffff" />
+              <Ionicons name="alert-circle-outline" size={26} color="#ffffff" />
             </View>
             <Text style={styles.permissionText}>Kamera gagal dibuka. Coba restart aplikasi atau periksa izin kamera di pengaturan.</Text>
             <PressableScale style={styles.retryButton} onPress={() => setCameraError(false)}>
-              <Text style={styles.retryText}>Coba Lagi</Text>
+              <Text style={styles.retryText}>Coba lagi</Text>
             </PressableScale>
           </View>
         ) : (
@@ -143,7 +148,7 @@ export default function StockScanner({ countMode = false, type, showManualInput 
             </View>
             <View style={styles.hintWrap} pointerEvents="none">
               <View style={styles.hintPill}>
-                {locked && !message ? <ActivityIndicator size="small" color="#ffffff" /> : <Ionicons name="qr-code-outline" size={16} color="#ffffff" />}
+                {locked && !message ? <ActivityIndicator size="small" color="#ffffff" /> : null}
                 <Text style={styles.scanHint}>{locked && !message ? 'Memeriksa kode...' : 'Arahkan kamera ke QR'}</Text>
               </View>
             </View>
@@ -154,7 +159,6 @@ export default function StockScanner({ countMode = false, type, showManualInput 
       {showManualInput ? (
       <View style={styles.footer}>
         <View style={styles.manualRow}>
-          <Ionicons name="keypad-outline" size={18} color="rgba(255,255,255,0.6)" style={styles.manualIcon} />
           <TextInput
             style={styles.manualInput}
             placeholder="Label rusak? Ketik kodenya di sini"
@@ -188,7 +192,7 @@ function createStyles(colors: typeof darkColors, scanFrameSize: number) {
 
   return StyleSheet.create({
     flex: { flex: 1 },
-    scannerWrap: { flex: 1, marginHorizontal: 20, marginBottom: spacing.md, borderRadius: 32, overflow: 'hidden', backgroundColor: '#000000' },
+    scannerWrap: { flex: 1, marginHorizontal: 20, marginBottom: spacing.md, borderRadius: 28, overflow: 'hidden', backgroundColor: '#000000' },
     camera: { flex: 1 },
     scanFrameContainer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', paddingBottom: 40 },
     scanFrame: { width: scanFrameSize, height: scanFrameSize },
@@ -198,25 +202,24 @@ function createStyles(colors: typeof darkColors, scanFrameSize: number) {
     cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_W, borderLeftWidth: CORNER_W, borderBottomLeftRadius: 18 },
     cornerBR: { bottom: 0, right: 0, borderBottomWidth: CORNER_W, borderRightWidth: CORNER_W, borderBottomRightRadius: 18 },
     hintWrap: { position: 'absolute', bottom: spacing.lg, left: spacing.md, right: spacing.md, alignItems: 'center' },
-    hintPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.55)' },
+    hintPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
     scanHint: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
     banner: {
       position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
-      paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.warningBg,
+      paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.warning,
     },
-    bannerText: { flex: 1, fontSize: fontSize.sm, fontWeight: '700', color: colors.warning, lineHeight: 20 },
+    bannerText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: '#ffffff', lineHeight: 20 },
 
     permissionState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-    permissionIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+    permissionIcon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
     permissionText: { fontSize: fontSize.sm, color: '#ffffff', textAlign: 'center', lineHeight: 22 },
-    retryButton: { paddingHorizontal: spacing.xl, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: radius.pill },
-    retryText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '700' },
+    retryButton: { paddingHorizontal: spacing.xl, height: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 16 },
+    retryText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '600' },
 
     footer: { paddingHorizontal: 20, paddingBottom: spacing.md },
-    manualRow: { flexDirection: 'row', alignItems: 'center', height: 56, paddingLeft: 16, paddingRight: 6, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.12)' },
-    manualIcon: { marginRight: spacing.sm },
+    manualRow: { flexDirection: 'row', alignItems: 'center', height: 56, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
     manualInput: { flex: 1, height: 56, color: '#ffffff', fontSize: fontSize.sm },
-    manualButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    manualButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     manualButtonOff: { opacity: 0.45 },
   });
 }

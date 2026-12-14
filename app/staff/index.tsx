@@ -272,6 +272,7 @@ export default function StaffHomeScreen() {
     },
     { key: 'scan', icon: 'qr-code-outline' as const, title: 'Scan QR', onPress: () => router.push('/staff/scan' as never), visible: staff?.has_ppf_wf_access || staff?.has_material_access },
     { key: 'consumables', icon: 'layers-outline' as const, title: 'Barang Habis Pakai', onPress: () => router.push('/staff/consumables' as never), visible: staff?.has_consumable_access },
+    { key: 'failures', icon: 'alert-circle-outline' as const, title: 'Gagal Pasang', onPress: () => router.push('/staff/failures' as never), visible: ['super_admin', 'direksi', 'store_manager', 'installer_leader', 'installer'].includes(staff?.role ?? '') },
     { key: 'memos', icon: 'reader-outline' as const, title: 'Memo Barang', onPress: () => router.push('/staff/memos' as never), visible: staff?.has_material_memo_access || staff?.can_request_memo || staff?.has_material_access || staff?.has_ppf_wf_access },
     { key: 'purchase-requests', icon: 'cart-outline' as const, title: 'Permohonan Pembelian', onPress: () => router.push('/staff/purchase-requests' as never), visible: staff?.has_purchase_request_access },
   ]
@@ -488,12 +489,6 @@ export default function StaffHomeScreen() {
                     <T style={styles.lateText}>Telat {record.late_minutes} menit</T>
                   </View>
                 ) : null}
-                {storeName ? (
-                  <View style={styles.locationRow}>
-                    <Ionicons name="location-outline" size={16} color={colors.success} />
-                    <T style={styles.locationText} numberOfLines={1}>{storeName}</T>
-                  </View>
-                ) : null}
               </View>
             </View>
           </FadeInUp>
@@ -502,13 +497,11 @@ export default function StaffHomeScreen() {
         {/* Perlu perhatian */}
         {attention.length > 0 ? (
           <FadeInUp index={1} style={styles.section}>
-            <T style={styles.sectionLabel}>Perlu perhatian</T>
+            <T style={styles.sectionTitle}>Perlu perhatian</T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow} style={styles.chipsScroll}>
               {attention.map((row) => (
                 <PressableScale key={row.key} style={styles.attentionChip} onPress={() => router.push(row.route as never)} accessibilityRole="button">
-                  <View style={[styles.attentionIcon, { backgroundColor: tone(row.tone).bg }]}>
-                    <Ionicons name={row.icon} size={19} color={tone(row.tone).fg} />
-                  </View>
+                  <View style={[styles.attentionDot, { backgroundColor: tone(row.tone).fg }]} />
                   <View>
                     <T style={styles.attentionTitle}>{row.title}</T>
                     <T style={styles.attentionSub}>{row.sub}</T>
@@ -554,7 +547,7 @@ export default function StaffHomeScreen() {
 
             {upcomingJobs.length > 0 ? (
               <>
-                <T style={[styles.sectionLabel, { marginTop: spacing.xs }]}>Berikutnya</T>
+                <T style={[styles.subLabel, { marginTop: spacing.xs }]}>Berikutnya</T>
                 {upcomingJobs.map((job) => renderJob(job, true))}
               </>
             ) : null}
@@ -619,18 +612,15 @@ export default function StaffHomeScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Latar abu-putih dengan kartu putih di mode terang (kartu menonjol tanpa garis tebal); mode gelap memakai tingkat abu bawaan aplikasi.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
-    scrollContent: { paddingHorizontal: SCREEN_PADDING, paddingTop: spacing.md, paddingBottom: NAV_CLEARANCE, gap: 28 },
+    scrollContent: { paddingHorizontal: SCREEN_PADDING, paddingTop: spacing.md, paddingBottom: NAV_CLEARANCE, gap: 32 },
 
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, minWidth: 0 },
@@ -640,58 +630,53 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     avatarLogo: { width: 42, height: 42 },
     headerText: { flex: 1, gap: 1, minWidth: 0 },
     greeting: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
-    name: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary },
+    name: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     headerSub: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
     bellButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
     bellDot: { position: 'absolute', top: 9, right: 10, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 2, borderColor: card },
 
-    attendanceCard: { gap: 18, padding: 20, borderRadius: 28, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    attendanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+    attendanceCard: { gap: 16, padding: 20, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line },
+    attendanceTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
     cardTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
     statusPill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
     statusDot: { width: 6, height: 6, borderRadius: 3 },
     statusPillText: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
     clockBlock: { gap: 4 },
     clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    clockText: { fontSize: 60, fontWeight: '800', letterSpacing: -2.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    clockText: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     clockZone: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
     clockDate: { fontSize: 14, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
-    ctaButton: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
+    ctaButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 54, borderRadius: 18, backgroundColor: colors.accent },
     ctaText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
     doneText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary, lineHeight: 20 },
     doneRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    attendanceFoot: { gap: 14, paddingTop: 16, borderTopWidth: 1, borderTopColor: line },
+    attendanceFoot: { gap: 12, paddingTop: 14, borderTopWidth: 1, borderTopColor: line },
     timesRow: { flexDirection: 'row', gap: spacing.sm },
     timeCol: { flex: 1, gap: 2 },
-    timeLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textMuted },
-    timeValue: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    timeLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+    timeValue: { fontSize: 20, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     timeEmpty: { color: isDark ? '#4b4b57' : '#c3c3cd' },
     lateChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.warningBg },
     lateText: { fontSize: 12, fontWeight: '700', color: colors.warning },
-    locationRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    locationText: { flex: 1, fontSize: 13, fontWeight: '500', color: colors.textSecondary },
 
     section: { gap: 14 },
     sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-    sectionTitle: { fontSize: fontSize.lg, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    sectionLink: { fontSize: 13, fontWeight: '700', color: accentText },
+    sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
+    subLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+    sectionLink: { fontSize: 14, fontWeight: '600', color: accentText },
     countBadge: { minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
     countBadgeText: { fontSize: 12, fontWeight: '800', color: accentText },
     mutedText: { fontSize: fontSize.xs, color: colors.textMuted },
 
     chipsScroll: { marginHorizontal: -SCREEN_PADDING },
     chipsRow: { gap: 10, paddingHorizontal: SCREEN_PADDING, paddingVertical: 2 },
-    attentionChip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 10, paddingRight: 16, borderRadius: 18, backgroundColor: card, borderWidth: 1, borderColor: line },
-    attentionIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    attentionChip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingLeft: 14, paddingRight: 16, borderRadius: 16, backgroundColor: card, borderWidth: 1, borderColor: line },
+    attentionDot: { width: 8, height: 8, borderRadius: 4 },
     attentionTitle: { fontSize: 13.5, fontWeight: '700', color: colors.textPrimary },
     attentionSub: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted },
 
-    jobCard: { gap: 12, padding: 16, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line },
+    jobCard: { gap: 12, padding: 16, borderRadius: 20, backgroundColor: card, borderWidth: 1, borderColor: line },
     jobTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
     plate: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1.5, borderColor: colors.textSecondary },
     plateText: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
@@ -706,14 +691,14 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     progressSegDone: { backgroundColor: colors.accent },
     progressMeta: { flexDirection: 'row', justifyContent: 'space-between' },
     progressText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-    emptyBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line },
+    emptyBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: 20, backgroundColor: card, borderWidth: 1, borderColor: line },
     emptyIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.successBg },
     emptyText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
 
     // Pintasan: 4 kolom, ikon polos satu warna di atas kotak lembut; label pendek maksimal dua baris.
-    grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, columnGap: SHORTCUT_GAP },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18, columnGap: SHORTCUT_GAP },
     shortcut: { alignItems: 'center', gap: 8 },
-    shortcutIcon: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    shortcutIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
     sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: { gap: 12, padding: 20, paddingBottom: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: card },
     sheetTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary },

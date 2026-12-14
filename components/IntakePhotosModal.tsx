@@ -65,9 +65,9 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
     try {
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status !== 'granted') {
-        Alert.alert('Butuh Izin', 'Aktifkan izin akses galeri di Pengaturan untuk menyimpan foto.', [
+        Alert.alert('Butuh izin', 'Aktifkan izin akses galeri di Pengaturan untuk menyimpan foto.', [
           { text: 'Batal', style: 'cancel' },
-          { text: 'Buka Pengaturan', onPress: () => Linking.openSettings() },
+          { text: 'Buka pengaturan', onPress: () => Linking.openSettings() },
         ]);
 
         return;
@@ -93,7 +93,7 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
       const res = await staffApiFetch<{ data: IntakeData }>(`/api/staff/bookings/${bookingId}/intake-photos`);
       setData(res.data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Tidak bisa memuat foto penerimaan. Periksa koneksi internet Anda.');
+      setError(err instanceof ApiError ? err.message : 'Tidak bisa memuat foto penerimaan. Periksa koneksi internet.');
     } finally {
       setLoading(false);
     }
@@ -124,7 +124,7 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
       setData(res.data);
       if (angle === 'kerusakan') setDamageNote('');
     } catch (err) {
-      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Tidak bisa mengunggah foto. Periksa koneksi internet Anda.');
+      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Tidak bisa mengunggah foto. Periksa koneksi internet.');
     } finally {
       setBusy(null);
     }
@@ -161,7 +161,7 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
           <Pressable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Tutup" hitSlop={8}>
             <Ionicons name="close" size={22} color={colors.textSecondary} />
           </Pressable>
-          <Text style={styles.title}>Foto Penerimaan</Text>
+          <Text style={styles.title}>Foto penerimaan</Text>
         </View>
 
         {loading ? (
@@ -181,9 +181,6 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
             {/* Kemajuan sudut */}
             <View style={styles.card}>
               <View style={styles.progressTop}>
-                <View style={styles.cardIcon}>
-                  <Ionicons name="camera-outline" size={18} color={accentText} />
-                </View>
                 <Text style={styles.cardTitle}>Empat sudut kendaraan</Text>
                 <View style={[styles.countPill, data.complete && styles.countPillDone]}>
                   <Text style={[styles.countText, data.complete && { color: colors.success }]}>{done}/{total}</Text>
@@ -247,9 +244,6 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
             {/* Kerusakan yang sudah ada */}
             <View style={styles.card}>
               <View style={styles.progressTop}>
-                <View style={styles.cardIcon}>
-                  <Ionicons name="alert-circle-outline" size={18} color={accentText} />
-                </View>
                 <Text style={styles.cardTitle}>Kerusakan yang sudah ada</Text>
               </View>
 
@@ -273,7 +267,7 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
                 <>
                   <AppTextInput
                     style={styles.input}
-                    placeholder="Bagian yang rusak, mis. baret pintu kiri depan"
+                    placeholder="Mis. baret pintu kiri depan"
                     placeholderTextColor={colors.textMuted}
                     value={damageNote}
                     onChangeText={setDamageNote}
@@ -324,61 +318,58 @@ export default function IntakePhotosModal({ visible, bookingId, onClose }: Props
 
 const createStyles = (colors: typeof darkColors, isDark: boolean) => {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    closeBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    title: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    closeBtn: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
 
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: 12 },
-    errorIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
+    errorIcon: { width: 72, height: 72, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
     errorText: { fontSize: fontSize.sm + 1, fontWeight: '500', lineHeight: 22, textAlign: 'center', color: colors.textSecondary },
-    retry: { height: 46, paddingHorizontal: spacing.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    retryText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: '#ffffff' },
+    retry: { height: 52, paddingHorizontal: spacing.lg, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    retryText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: '#ffffff' },
 
-    body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.xl, gap: 16 },
-    card: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.xl, gap: 14 },
+    card: { gap: 16, padding: 20, borderRadius: 22, backgroundColor: card, ...hair },
     progressTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    cardIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    cardTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    countPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: chip },
-    countPillDone: { backgroundColor: colors.successBg },
-    countText: { fontSize: 12.5, fontWeight: '800', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-    track: { height: 8, borderRadius: 4, backgroundColor: chip, overflow: 'hidden' },
-    fill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+        cardTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    countPill: {},
+    countPillDone: {},
+    countText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+    track: { height: 6, borderRadius: 3, backgroundColor: chip, overflow: 'hidden' },
+    fill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
     muted: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
 
     grid: { gap: 12 },
     gridRow: { flexDirection: 'row', gap: 12 },
-    tile: { flex: 1, aspectRatio: 1.15, borderRadius: 22, overflow: 'hidden', backgroundColor: chip },
+    tile: { flex: 1, aspectRatio: 1.15, borderRadius: 18, overflow: 'hidden', ...hair },
     tileImage: { width: '100%', height: '100%' },
-    tileEmpty: { alignItems: 'center', justifyContent: 'center' },
-    tileLabelWrap: { position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.55)' },
-    tileLabel: { fontSize: 12.5, fontWeight: '700', color: '#ffffff' },
-    tileRetake: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
-    tileCheck: { position: 'absolute', top: 10, left: 10, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
+    tileEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    tileLabelWrap: { position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.55)' },
+    tileLabel: { fontSize: 12.5, fontWeight: '600', color: '#ffffff' },
+    tileRetake: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
+    tileCheck: { position: 'absolute', top: 10, left: 10, width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
     tileBusy: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
 
-    damageRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: chip },
-    damageImage: { width: 56, height: 56, borderRadius: 16 },
+    damageRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, ...hair },
+    damageImage: { width: 56, height: 56, borderRadius: 12 },
     damageNote: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '600', lineHeight: 20, color: colors.textPrimary },
-    trashBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
-    input: { minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, backgroundColor: chip, fontSize: fontSize.sm + 1, color: colors.textPrimary },
+    trashBtn: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    input: { minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, ...hair, fontSize: fontSize.sm + 1, color: colors.textPrimary },
     viewerBackdrop: { flex: 1, backgroundColor: '#000000' },
     viewerStage: { flex: 1 },
     viewerBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-    viewerBtn: { height: 44, minWidth: 44, borderRadius: 22, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)' },
+    viewerBtn: { height: 44, minWidth: 44, borderRadius: 14, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)' },
     viewerSave: { paddingHorizontal: 16 },
     viewerSaveText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: '#ffffff' },
-    addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: radius.pill, backgroundColor: colors.accent },
-    addBtnText: { fontSize: fontSize.sm + 1, fontWeight: '800', color: '#ffffff' },
+    addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 16, backgroundColor: colors.accent },
+    addBtnText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: '#ffffff' },
   });
 };

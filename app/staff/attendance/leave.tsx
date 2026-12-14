@@ -68,8 +68,8 @@ const STATUS_META: Record<LeaveRequestRecord['status'], { label: string; color: 
   pending: { label: 'Menunggu', color: 'warning', bg: 'warningBg' },
   approved: { label: 'Disetujui', color: 'success', bg: 'successBg' },
   rejected: { label: 'Ditolak', color: 'danger', bg: 'dangerBg' },
-  cancelled: { label: 'Dibatalkan Sendiri', color: 'textMuted', bg: 'surfaceElevated' },
-  revoked: { label: 'Dicabut Admin', color: 'danger', bg: 'dangerBg' },
+  cancelled: { label: 'Dibatalkan sendiri', color: 'textMuted', bg: 'surfaceElevated' },
+  revoked: { label: 'Dicabut admin', color: 'danger', bg: 'dangerBg' },
 };
 
 function formatDate(dateString: string): string {
@@ -105,6 +105,7 @@ export default function StaffLeaveRequestScreen() {
   const [requests, setRequests] = useState<LeaveRequestRecord[]>([]);
   const [cutiQuota, setCutiQuota] = useState(0);
   const [cutiUsed, setCutiUsed] = useState(0);
+  const [storeClosed, setStoreClosed] = useState<{ weekdays: number[]; dates: string[] }>({ weekdays: [], dates: [] });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +122,7 @@ export default function StaffLeaveRequestScreen() {
     leave_requests: LeaveRequestRecord[];
     cuti_quota: number;
     cuti_used: number;
+    store_closed?: { weekdays: number[]; dates: string[] };
     current_page: number;
     has_more: boolean;
   }
@@ -132,6 +134,7 @@ export default function StaffLeaveRequestScreen() {
       setRequests(res.leave_requests);
       setCutiQuota(res.cuti_quota);
       setCutiUsed(res.cuti_used);
+      setStoreClosed(res.store_closed ?? { weekdays: [], dates: [] });
       setPage(res.current_page ?? 1);
       setHasMore(res.has_more ?? false);
 
@@ -162,10 +165,10 @@ export default function StaffLeaveRequestScreen() {
   }, [loadingMore, hasMore, page]);
 
   const handleCancelPartial = useCallback((request: PartialLeaveRecord) => {
-    Alert.alert('Batalkan Pengajuan', `Batalkan pengajuan ${request.category_label} ${formatDate(request.date)}?`, [
+    Alert.alert('Batalkan pengajuan', `Batalkan pengajuan ${request.category_label} ${formatDate(request.date)}?`, [
       { text: 'Tidak', style: 'cancel' },
       {
-        text: 'Ya, Batalkan', style: 'destructive', onPress: async () => {
+        text: 'Ya, batalkan', style: 'destructive', onPress: async () => {
           setCancellingId(-request.id);
           try {
             await staffApiFetch(`/api/staff/partial-leave-requests/${request.id}/cancel`, { method: 'POST' });
@@ -181,10 +184,10 @@ export default function StaffLeaveRequestScreen() {
   }, [loadRequests]);
 
   const handleCancel = useCallback((request: LeaveRequestRecord) => {
-    Alert.alert('Batalkan Pengajuan', `Batalkan pengajuan ${typeName(request)} ${formatDate(request.start_date)}–${formatDate(request.end_date)}?`, [
+    Alert.alert('Batalkan pengajuan', `Batalkan pengajuan ${typeName(request)} ${formatDate(request.start_date)}–${formatDate(request.end_date)}?`, [
       { text: 'Tidak', style: 'cancel' },
       {
-        text: 'Ya, Batalkan', style: 'destructive', onPress: async () => {
+        text: 'Ya, batalkan', style: 'destructive', onPress: async () => {
           setCancellingId(request.id);
           try {
             await staffApiFetch(`/api/staff/leave-requests/${request.id}/cancel`, { method: 'POST' });
@@ -265,9 +268,6 @@ export default function StaffLeaveRequestScreen() {
                 <FadeInUp>
                   <View style={styles.quotaCard}>
                     <View style={styles.quotaTop}>
-                      <View style={styles.quotaIcon}>
-                        <Ionicons name="calendar-outline" size={20} color={accentText} />
-                      </View>
                       <Text style={styles.quotaLabel}>Sisa cuti tahun ini</Text>
                     </View>
 
@@ -310,7 +310,7 @@ export default function StaffLeaveRequestScreen() {
                   <View style={styles.card}>
                     <View style={styles.cardTop}>
                       <View style={styles.typeTile}>
-                        <Ionicons name={PARTIAL_ICON[part.category]} size={22} color={accentText} />
+                        <Ionicons name={PARTIAL_ICON[part.category]} size={22} color={colors.textSecondary} />
                       </View>
                       <View style={styles.cardTitleWrap}>
                         <Text style={styles.cardType} numberOfLines={1}>{part.category_label}</Text>
@@ -331,7 +331,7 @@ export default function StaffLeaveRequestScreen() {
                     ) : null}
 
                     <View style={styles.cardFooter}>
-                      <View style={[styles.statusPill, { backgroundColor: colors[partMeta.bg] }]}>
+                      <View style={styles.statusPill}>
                         <View style={[styles.statusDot, { backgroundColor: partTone }]} />
                         <Text style={[styles.statusText, { color: partTone }]}>{partMeta.label}</Text>
                       </View>
@@ -370,7 +370,7 @@ export default function StaffLeaveRequestScreen() {
                 <View style={styles.card}>
                   <View style={styles.cardTop}>
                     <View style={styles.typeTile}>
-                      <Ionicons name={leaveTypeIcon(item.leave_type_name, item.type)} size={22} color={accentText} />
+                      <Ionicons name={leaveTypeIcon(item.leave_type_name, item.type)} size={22} color={colors.textSecondary} />
                     </View>
                     <View style={styles.cardTitleWrap}>
                       <Text style={styles.cardType} numberOfLines={1}>{typeName(item)}</Text>
@@ -397,7 +397,7 @@ export default function StaffLeaveRequestScreen() {
                   ) : null}
 
                   <View style={styles.cardFooter}>
-                    <View style={[styles.statusPill, { backgroundColor: colors[meta.bg] }]}>
+                    <View style={styles.statusPill}>
                       <View style={[styles.statusDot, { backgroundColor: tone }]} />
                       <Text style={[styles.statusText, { color: tone }]}>{meta.label}</Text>
                     </View>
@@ -452,8 +452,8 @@ export default function StaffLeaveRequestScreen() {
 
       <View style={[styles.ctaWrap, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
         <PressableScale style={styles.cta} onPress={() => setFormVisible(true)} accessibilityRole="button" accessibilityLabel="Ajukan izin atau cuti">
-          <Ionicons name="add-circle-outline" size={22} color="#ffffff" />
-          <Text style={styles.ctaText}>Ajukan Izin / Cuti</Text>
+          <Ionicons name="add" size={22} color="#ffffff" />
+          <Text style={styles.ctaText}>Ajukan izin atau cuti</Text>
         </PressableScale>
       </View>
 
@@ -464,6 +464,7 @@ export default function StaffLeaveRequestScreen() {
         leaveTypes={leaveTypes}
         cutiQuota={cutiQuota}
         cutiUsed={cutiUsed}
+        storeClosed={storeClosed}
       />
     </SafeAreaView>
   );
@@ -471,81 +472,73 @@ export default function StaffLeaveRequestScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda, Absensi, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
-
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    title: { flex: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, flexGrow: 1 },
     headerBlock: { gap: 20, marginBottom: 14 },
-    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.danger, lineHeight: 20 },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.danger, lineHeight: 20 },
 
     // Kartu sisa cuti
-    quotaCard: { gap: 14, padding: 20, borderRadius: 28, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    quotaCard: { gap: 12, padding: 20, borderRadius: 24, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     quotaTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    quotaIcon: { width: 36, height: 36, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    quotaLabel: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    quotaLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
     quotaNumberRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    quotaBig: { fontSize: 52, fontWeight: '800', letterSpacing: -2, lineHeight: 58, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    quotaUnit: { fontSize: 18, fontWeight: '700', color: colors.textMuted },
-    quotaTrack: { height: 8, borderRadius: 4, backgroundColor: chip, overflow: 'hidden' },
-    quotaFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    quotaBig: { fontSize: 44, fontWeight: '700', letterSpacing: -1.2, lineHeight: 50, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    quotaUnit: { fontSize: 16, fontWeight: '500', color: colors.textMuted },
+    quotaTrack: { height: 6, borderRadius: 3, backgroundColor: chip, overflow: 'hidden' },
+    quotaFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
     quotaLegend: { flexDirection: 'row', justifyContent: 'space-between' },
-    quotaLegendText: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    quotaLegendText: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
-    listTitle: { fontSize: 13, fontWeight: '800', letterSpacing: 0.4, color: colors.textMuted },
+    listTitle: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
 
     // Kartu pengajuan
-    card: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    card: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    typeTile: { width: 46, height: 46, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    typeTile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
     cardTitleWrap: { flex: 1, gap: 2 },
-    cardType: { fontSize: fontSize.base + 1, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    cardType: { fontSize: fontSize.base + 1, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     cardDates: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    daysChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: chip },
-    daysChipText: { fontSize: 12, fontWeight: '800', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+    daysChip: { paddingLeft: 4 },
+    daysChipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
     cardReason: { fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textSecondary },
 
-    noteBox: { gap: 2, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    noteLabel: { fontSize: 12, fontWeight: '800', color: colors.danger },
+    noteBox: { gap: 2, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    noteLabel: { fontSize: 12.5, fontWeight: '700', color: colors.danger },
     noteText: { fontSize: fontSize.sm, lineHeight: 20, color: colors.danger },
 
     cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 12.5, fontWeight: '800' },
+    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusText: { fontSize: 13, fontWeight: '600' },
     cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    actionChip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 44, height: 34, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: chip },
-    actionChipDanger: { backgroundColor: colors.dangerBg },
-    actionChipText: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
-    cardMeta: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted },
+    actionChip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 44, height: 36, paddingHorizontal: 14, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    actionChipDanger: { borderColor: colors.danger },
+    actionChipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    cardMeta: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
 
     emptyState: { alignItems: 'center', gap: 6, paddingTop: 72, paddingHorizontal: spacing.xl },
-    emptyIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 8, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+    emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 8, backgroundColor: chip },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     emptyText: { fontSize: fontSize.sm, lineHeight: 22, textAlign: 'center', color: colors.textMuted },
 
     loadMoreBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: accentText },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: accentText },
 
     // Tombol ajukan melayang di atas daftar, tanpa garis pemisah
     ctaWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12 },
-    cta: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
+    cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, backgroundColor: colors.accent },
     ctaText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
   });
 }

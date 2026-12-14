@@ -68,3 +68,21 @@ export async function shrinkAllForUpload(assets: PickedAsset[], namePrefix: stri
 
   return out;
 }
+
+/**
+ * Menambahkan foto ke FormData. Di perangkat, RN membaca objek { uri, name, type }. Di web objek itu tidak dikenali dan terkirim sebagai teks
+ * "[object Object]" (server menolak dengan "Foto harus berupa gambar"), jadi isi berkasnya diambil dulu dari uri lalu dikirim sebagai Blob.
+ */
+export async function appendImage(form: FormData, field: string, image: UploadImage): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Platform } = require('react-native');
+
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(image.uri)).blob();
+    form.append(field, blob, image.name);
+
+    return;
+  }
+
+  form.append(field, { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+}

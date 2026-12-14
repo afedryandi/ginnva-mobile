@@ -6,12 +6,12 @@
 export const colors = {
   accent: '#ed1651',
   accentDark: '#c4123f',
-  ink: '#333333',
-  muted: '#666666',
-  mutedLight: '#999999',
-  line: '#e6e6e6',
-  alt: '#f2f5fa',
-  surface: '#f5f5f5',
+  ink: '#1f1f27',
+  muted: '#5c5c68',
+  mutedLight: '#80808c',
+  line: '#e8e8ee',
+  alt: '#f4f4f8',
+  surface: '#f7f7f9',
   white: '#ffffff',
   success: '#16a34a',
   warning: '#d97706',
@@ -68,13 +68,15 @@ export const lightColors = {
   bg: '#ffffff',
   bgGradientTop: '#ffffff',
   bgGradientBottom: '#ffffff',
-  surface: '#f5f5f5',
-  surfaceElevated: '#f2f5fa',
-  border: '#e6e6e6',
-  borderStrong: '#d8d8d8',
-  textPrimary: '#333333',
-  textSecondary: '#666666',
-  textMuted: '#999999',
+  // Netral bersih dengan sedikit nuansa dingin; kontras teks dinaikkan (muted ~4:1 di atas putih,
+  // sebelumnya #999 hanya ~2,8:1). Nilai surface/border sama dengan yang sudah dipakai layar staf.
+  surface: '#f7f7f9',
+  surfaceElevated: '#f0f0f4',
+  border: '#e8e8ee',
+  borderStrong: '#d9d9e0',
+  textPrimary: '#1f1f27',
+  textSecondary: '#5c5c68',
+  textMuted: '#80808c',
   accent: '#ed1651',
   accentSoft: 'rgba(237,22,81,0.08)',
   gold: '#ed1651',
@@ -96,9 +98,10 @@ export const spacing = {
 };
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
+  sm: 10,
+  md: 14,
+  lg: 20,
+  xl: 24,
   pill: 999,
 };
 
@@ -114,16 +117,16 @@ export const fontSize = {
 export const shadow = {
   card: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
   },
   sm: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.04,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 1,
   },
 };

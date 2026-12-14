@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Pressable, FlatList, StyleSheet, ActivityIndicator, RefreshControl, Switch, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { View, Pressable, FlatList, StyleSheet, ActivityIndicator, RefreshControl, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -165,8 +166,8 @@ export default function StockCardScreen() {
 
   const jenisOptions: { key: Jenis; label: string }[] =
     available === 'all'
-      ? [{ key: 'all', label: 'Semua' }, { key: 'raw_material', label: 'Bahan Baku' }, { key: 'consumable_item', label: 'Barang Habis Pakai' }]
-      : [{ key: available, label: available === 'raw_material' ? 'Bahan Baku' : 'Barang Habis Pakai' }];
+      ? [{ key: 'all', label: 'Semua' }, { key: 'raw_material', label: 'Bahan baku' }, { key: 'consumable_item', label: 'Barang habis pakai' }]
+      : [{ key: available, label: available === 'raw_material' ? 'Bahan baku' : 'Barang habis pakai' }];
 
   const openItem = (row: CardRow) =>
     router.push({ pathname: row.source === 'raw_material' ? '/staff/materials/[id]' : '/staff/consumables/[id]', params: { id: String(row.id) } } as never);
@@ -181,45 +182,29 @@ export default function StockCardScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.headerText}>
-            <Text style={styles.title} numberOfLines={1}>Rekap Stok</Text>
+            <Text style={styles.title} numberOfLines={1}>Rekap stok</Text>
           </View>
         </View>
 
         {totals ? (
           <FadeInUp style={styles.summaryRow}>
             <View style={styles.summaryTile}>
-              <View style={[styles.summaryIcon, { backgroundColor: isDark ? colors.surfaceElevated : '#efeff4' }]}>
-                <Ionicons name="cube-outline" size={16} color={colors.textSecondary} />
-              </View>
-              <View>
-                <Text style={styles.summaryValue}>{totals.count}</Text>
-                <Text style={styles.summaryLabel}>Barang</Text>
-              </View>
+              <Text style={styles.summaryValue}>{totals.count}</Text>
+              <Text style={styles.summaryLabel}>Barang</Text>
             </View>
             <View style={styles.summaryTile}>
-              <View style={[styles.summaryIcon, { backgroundColor: colors.successBg }]}>
-                <Ionicons name="arrow-down" size={16} color={colors.success} />
-              </View>
-              <View style={{ flexShrink: 1 }}>
-                <Text style={[styles.summaryValue, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>{totals.masuk_count ?? 0}</Text>
-                <Text style={styles.summaryLabel}>Barang masuk</Text>
-              </View>
+              <Text style={[styles.summaryValue, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>{totals.masuk_count ?? 0}</Text>
+              <Text style={styles.summaryLabel}>Masuk</Text>
             </View>
             <View style={styles.summaryTile}>
-              <View style={[styles.summaryIcon, { backgroundColor: colors.dangerBg }]}>
-                <Ionicons name="arrow-up" size={16} color={colors.danger} />
-              </View>
-              <View style={{ flexShrink: 1 }}>
-                <Text style={[styles.summaryValue, { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{totals.keluar_count ?? 0}</Text>
-                <Text style={styles.summaryLabel}>Barang keluar</Text>
-              </View>
+              <Text style={[styles.summaryValue, { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{totals.keluar_count ?? 0}</Text>
+              <Text style={styles.summaryLabel}>Keluar</Text>
             </View>
           </FadeInUp>
         ) : null}
 
         {totals && totals.anomalies > 0 ? (
           <View style={styles.anomalyBox}>
-            <Ionicons name="warning-outline" size={18} color={colors.warning} />
             <Text style={styles.anomalyText}>
               {totals.anomalies} barang stok dan riwayatnya tidak sinkron (angka negatif). Minta admin menjalankan Cek Rekonsiliasi.
             </Text>
@@ -268,7 +253,7 @@ export default function StockCardScreen() {
 
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>Hanya yang bergerak di periode</Text>
-          <Switch value={onlyMoved} onValueChange={setOnlyMoved} trackColor={{ true: colors.accent }} />
+          <Toggle value={onlyMoved} onValueChange={setOnlyMoved} />
         </View>
 
         {loading ? (
@@ -276,7 +261,7 @@ export default function StockCardScreen() {
         ) : error ? (
           <View style={styles.centerState}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+              <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
             </View>
             <Text style={styles.centerStateText}>{error}</Text>
           </View>
@@ -291,7 +276,7 @@ export default function StockCardScreen() {
             ListEmptyComponent={
               <View style={styles.centerState}>
                 <View style={styles.emptyIconWrap}>
-                  <Ionicons name="cube-outline" size={34} color={colors.textMuted} />
+                  <Ionicons name="cube-outline" size={28} color={colors.textMuted} />
                 </View>
                 <Text style={styles.emptyTitle}>Barang tidak ditemukan</Text>
                 <Text style={styles.centerStateText}>Coba kata kunci lain atau ganti periodenya.</Text>
@@ -309,16 +294,8 @@ export default function StockCardScreen() {
                 <PressableScale style={[styles.row, !item.has_movement && { opacity: 0.75 }]} onPress={() => openItem(item)} accessibilityRole="button">
                   <View style={styles.rowTop}>
                     <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
-                    {item.low ? (
-                      <View style={[styles.tag, { backgroundColor: colors.dangerBg }]}>
-                        <Text style={[styles.tagText, { color: colors.danger }]}>Menipis</Text>
-                      </View>
-                    ) : null}
-                    {item.inactive ? (
-                      <View style={[styles.tag, { backgroundColor: isDark ? colors.surfaceElevated : '#efeff4' }]}>
-                        <Text style={[styles.tagText, { color: colors.textMuted }]}>Nonaktif</Text>
-                      </View>
-                    ) : null}
+                    {item.low ? <Text style={[styles.tagText, { color: colors.danger }]}>Menipis</Text> : null}
+                    {item.inactive ? <Text style={[styles.tagText, { color: colors.textMuted }]}>Nonaktif</Text> : null}
                   </View>
                   <Text style={styles.rowMeta} numberOfLines={1}>{[item.code, item.category, item.jenis].filter(Boolean).join(' · ')}</Text>
 
@@ -362,72 +339,67 @@ export default function StockCardScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 30, fontWeight: '800', letterSpacing: -1, color: colors.textPrimary },
+    title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.textPrimary },
 
     summaryRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: 20, marginBottom: spacing.md },
-    summaryTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 18, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    summaryIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-    summaryValue: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, lineHeight: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    summaryLabel: { fontSize: 11.5, fontWeight: '600', color: colors.textMuted },
+    summaryTile: { flex: 1, gap: 2, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 22, backgroundColor: card, ...hair },
+    summaryValue: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 26, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    summaryLabel: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
 
-    anomalyBox: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: 20, marginBottom: spacing.md, padding: 12, borderRadius: 16, backgroundColor: colors.warningBg },
+    anomalyBox: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: 20, marginBottom: spacing.md, padding: 14, borderRadius: 16, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.warning },
     anomalyText: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 18, color: colors.warning },
 
     searchWrap: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: 20, paddingHorizontal: 16, height: 52,
-      borderRadius: 26, borderWidth: 1, borderColor: line, backgroundColor: card, ...shadow,
+      borderRadius: 16, backgroundColor: card, ...hair,
     },
     searchInput: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary },
 
     chipScroll: { flexGrow: 0, flexShrink: 0, maxHeight: 56 },
     chipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 20, paddingVertical: spacing.sm + 2 },
-    chip: { height: 38, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip, flexShrink: 0 },
-    chipActive: { backgroundColor: colors.accent },
-    chipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    chip: { height: 38, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair, flexShrink: 0 },
+    chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     chipTextActive: { color: '#ffffff' },
 
-    segment: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.sm, padding: 4, borderRadius: radius.pill, backgroundColor: chip },
-    segmentItem: { flex: 1, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-    segmentItemActive: { backgroundColor: card, ...shadow },
-    segmentText: { fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
-    segmentTextActive: { color: colors.textPrimary },
+    segment: { flexDirection: 'row', gap: 6, marginHorizontal: 20, marginTop: spacing.sm },
+    segmentItem: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    segmentItemActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    segmentText: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
+    segmentTextActive: { color: '#ffffff' },
 
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 24, marginTop: spacing.sm, marginBottom: spacing.xs },
     switchLabel: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
 
     centerState: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xxl, flexGrow: 1 },
-    row: { padding: 16, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, gap: 4, ...shadow },
+    row: { padding: 18, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 22, ...hair, gap: 4 },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
-    rowName: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
-    tagText: { fontSize: 11.5, fontWeight: '800' },
+    rowName: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    tagText: { fontSize: 12.5, fontWeight: '600' },
     rowMeta: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
-    numbers: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, padding: 12, borderRadius: 18, backgroundColor: chip },
+    numbers: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, padding: 12, borderRadius: 16, backgroundColor: screenBg, ...hair },
     numCell: { flex: 1, gap: 2 },
     numCellEnd: { flex: 1.5, alignItems: 'flex-end' },
-    numLabel: { fontSize: 11.5, fontWeight: '600', color: colors.textMuted },
+    numLabel: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
     numValue: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    numStrong: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.3 },
-    loadMore: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip, marginTop: spacing.xs },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    numStrong: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.3 },
+    loadMore: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: card, ...hair, marginTop: spacing.xs },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
   });
 }

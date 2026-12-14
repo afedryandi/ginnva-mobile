@@ -138,7 +138,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
   const [canModify, setCanModify] = useState(false);
   // Koreksi jumlah diambil dan pengembalian hanya oleh akses penuh (server juga menolak yang lain).
   const [canCorrect, setCanCorrect] = useState(false);
-  // Memo buatan gudang sendiri bisa ditutup setelah pengambilan pertama; pengambilan berikutnya lewat Minta Tambahan (admin atau spv finance).
+  // Memo buatan gudang sendiri bisa ditutup setelah pengambilan pertama; pengambilan berikutnya lewat Minta Tambahan (disetujui store manager).
   const [canClose, setCanClose] = useState(false);
   const [closing, setClosing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -753,7 +753,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
     try {
       await staffApiFetch(`/api/staff/memos/${id}/close`, { method: 'POST' });
       hapticSuccess();
-      Alert.alert('Memo ditutup', 'Pengambilan berikutnya perlu persetujuan admin atau spv finance.');
+      Alert.alert('Memo ditutup', 'Pengambilan berikutnya perlu persetujuan store manager.');
       await fetchMemo();
     } catch (err) {
       hapticError();
@@ -767,7 +767,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
     if (!memo || closing) return;
     Alert.alert(
       'Tutup Memo Ini?',
-      'Setelah ditutup, barang dan jumlahnya terkunci. Pengambilan berikutnya perlu persetujuan admin atau spv finance, lalu dicatat oleh mereka.',
+      'Setelah ditutup, barang dan jumlahnya terkunci. Pengambilan berikutnya perlu persetujuan store manager, lalu dicatat staff gudang atau admin.',
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Tutup Memo', onPress: submitCloseMemo },
@@ -808,7 +808,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
   const confirmComplete = () => {
     Alert.alert(
       'Selesai Diserahkan?',
-      'Setelah ini barang dan jumlahnya terkunci dan tidak bisa diubah lagi. Pengambilan berikutnya perlu persetujuan admin atau spv finance.',
+      'Setelah ini barang dan jumlahnya terkunci dan tidak bisa diubah lagi. Pengambilan berikutnya perlu persetujuan store manager.',
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Selesai', onPress: () => actRequest('/complete') },

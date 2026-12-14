@@ -72,7 +72,7 @@ function toMinutes(time: string): number {
 }
 
 const STATUS_META: Record<FieldDutyRecord['status'], { label: string; color: keyof typeof darkColors; bg: keyof typeof darkColors }> = {
-  pending: { label: 'Menunggu Persetujuan', color: 'warning', bg: 'warningBg' },
+  pending: { label: 'Menunggu persetujuan', color: 'warning', bg: 'warningBg' },
   approved: { label: 'Disetujui', color: 'success', bg: 'successBg' },
   rejected: { label: 'Ditolak', color: 'danger', bg: 'dangerBg' },
   cancelled: { label: 'Dibatalkan', color: 'textMuted', bg: 'surfaceElevated' },
@@ -83,7 +83,7 @@ function formatDateLabel(date: Date): string {
 }
 
 function formatDateShort(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(dateString).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export default function StaffFieldDutyScreen() {
@@ -298,10 +298,10 @@ export default function StaffFieldDutyScreen() {
   }, [load, getPositionOrAlert, chooseCatchUpPhoto]);
 
   const handleCancel = useCallback((item: FieldDutyRecord) => {
-    Alert.alert('Batalkan Pengajuan', `Batalkan dinas luar ${new Date(item.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}?`, [
+    Alert.alert('Batalkan pengajuan', `Batalkan dinas luar ${new Date(item.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}?`, [
       { text: 'Tidak', style: 'cancel' },
       {
-        text: 'Ya, Batalkan', style: 'destructive', onPress: async () => {
+        text: 'Ya, batalkan', style: 'destructive', onPress: async () => {
           setCancellingId(item.id);
           try {
             await staffApiFetch(`/api/staff/field-duty-requests/${item.id}/cancel`, { method: 'POST' });
@@ -362,9 +362,6 @@ export default function StaffFieldDutyScreen() {
               {/* Tanggal dan lama dinas */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name="calendar-outline" size={18} color={accentText} />
-                  </View>
                   <Text style={styles.sectionTitle}>Tanggal dinas</Text>
                 </View>
 
@@ -378,7 +375,7 @@ export default function StaffFieldDutyScreen() {
                     <Text style={styles.dateBigDay}>{date.getDate()}</Text>
                   </View>
                   <View style={styles.dateTileText}>
-                    <Text style={styles.dateTileMonth} numberOfLines={1}>{date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</Text>
+                    <Text style={styles.dateTileMonth} numberOfLines={1}>{date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}</Text>
                     <Text style={styles.dateTileWeekday} numberOfLines={1}>{date.toLocaleDateString('id-ID', { weekday: 'long' })}</Text>
                   </View>
                   <Ionicons name={calendarOpen ? 'chevron-up' : 'calendar-outline'} size={20} color={colors.textMuted} />
@@ -411,9 +408,6 @@ export default function StaffFieldDutyScreen() {
               {partial ? (
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <View style={styles.sectionIcon}>
-                      <Ionicons name="time-outline" size={18} color={accentText} />
-                    </View>
                     <Text style={styles.sectionTitle}>Jam dinas</Text>
                   </View>
 
@@ -450,10 +444,7 @@ export default function StaffFieldDutyScreen() {
               {/* Tujuan */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name="briefcase-outline" size={18} color={accentText} />
-                  </View>
-                  <Text style={styles.sectionTitle}>Tujuan / pekerjaan</Text>
+                  <Text style={styles.sectionTitle}>Tujuan atau pekerjaan</Text>
                 </View>
                 <AppTextInput
                   style={styles.textArea}
@@ -481,7 +472,7 @@ export default function StaffFieldDutyScreen() {
                       <Text style={styles.rowDate}>{formatDateShort(item.date)}</Text>
                       <Text style={styles.rowTimes}>{item.is_full_day ? 'Sehari penuh' : `${item.start_time}–${item.end_time}`}</Text>
                     </View>
-                    <View style={[styles.statusPill, { backgroundColor: colors[meta.bg] }]}>
+                    <View style={styles.statusPill}>
                       <View style={[styles.statusDot, { backgroundColor: tone }]} />
                       <Text style={[styles.statusText, { color: tone }]}>{meta.label}</Text>
                     </View>
@@ -501,7 +492,7 @@ export default function StaffFieldDutyScreen() {
                         {uploadingId === item.id ? (
                           <ActivityIndicator size="small" color="#ffffff" />
                         ) : (
-                          <Text style={styles.photoButtonText}>Absen Masuk Lokasi</Text>
+                          <Text style={styles.photoButtonText}>Absen masuk di lokasi</Text>
                         )}
                       </PressableScale>
                     </View>
@@ -515,7 +506,7 @@ export default function StaffFieldDutyScreen() {
                         {uploadingId === item.id ? (
                           <ActivityIndicator size="small" color="#ffffff" />
                         ) : (
-                          <Text style={styles.photoButtonText}>Absen Keluar Lokasi</Text>
+                          <Text style={styles.photoButtonText}>Absen keluar di lokasi</Text>
                         )}
                       </PressableScale>
                     </View>
@@ -566,8 +557,7 @@ export default function StaffFieldDutyScreen() {
               <ActivityIndicator color="#ffffff" />
             ) : (
               <>
-                <Ionicons name="paper-plane-outline" size={20} color="#ffffff" />
-                <Text style={styles.submitText}>Ajukan Dinas Luar</Text>
+                <Text style={styles.submitText}>Ajukan dinas luar</Text>
               </>
             )}
           </PressableScale>
@@ -579,88 +569,80 @@ export default function StaffFieldDutyScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Izin & Cuti, Koreksi Absensi, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
-
   return StyleSheet.create({
     flex: { flex: 1 },
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    title: { flex: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xl },
     headerBlock: { gap: 16, marginBottom: 14 },
-    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.danger, lineHeight: 20 },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.danger, lineHeight: 20 },
 
-    section: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    section: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    sectionIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
-    dateTile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: chip },
-    dateTileOpen: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    dateBig: { minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 16, backgroundColor: card },
-    dateBigDay: { fontSize: 36, fontWeight: '800', letterSpacing: -1.2, lineHeight: 42, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    dateTile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'transparent', backgroundColor: chip },
+    dateTileOpen: { borderColor: colors.accent },
+    dateBig: { minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 14, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    dateBigDay: { fontSize: 34, fontWeight: '700', letterSpacing: -1, lineHeight: 40, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     dateTileText: { flex: 1, gap: 2 },
-    dateTileMonth: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary, textTransform: 'capitalize' },
+    dateTileMonth: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary, textTransform: 'capitalize' },
     dateTileWeekday: { fontSize: 13, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
 
-    modeRow: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.pill, backgroundColor: chip },
-    modeOption: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-    modeOptionActive: { backgroundColor: card, ...shadow },
-    modeOptionText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textMuted },
+    modeRow: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: chip },
+    modeOption: { flex: 1, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    modeOptionActive: { backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    modeOptionText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted },
     modeOptionTextActive: { color: colors.textPrimary },
 
     timeRow: { flexDirection: 'row', gap: 12 },
-    timeTile: { flex: 1, gap: 6, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 20, backgroundColor: chip },
-    timeLabel: { textAlign: 'center', fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
-    timeInput: { height: 48, padding: 0, textAlign: 'center', fontSize: 30, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    timeTile: { flex: 1, gap: 6, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 18, backgroundColor: chip },
+    timeLabel: { textAlign: 'center', fontSize: 13, fontWeight: '600', color: colors.textMuted },
+    timeInput: { height: 48, padding: 0, textAlign: 'center', fontSize: 30, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     hint: { fontSize: 12.5, fontWeight: '500', lineHeight: 18, color: colors.textMuted },
 
-    textArea: { minHeight: 104, padding: 14, borderRadius: 20, backgroundColor: chip, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
+    textArea: { minHeight: 104, padding: 14, borderRadius: 18, backgroundColor: chip, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
 
-    historyTitle: { marginTop: 6, fontSize: 13, fontWeight: '800', letterSpacing: 0.4, color: colors.textMuted },
+    historyTitle: { marginTop: 6, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
 
-    row: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    row: { gap: 14, padding: 18, marginBottom: 12, borderRadius: 22, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     rowTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
     rowTitleWrap: { flex: 1, gap: 2 },
-    rowDate: { fontSize: fontSize.base + 1, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    rowDate: { fontSize: fontSize.base + 1, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     rowTimes: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 12, fontWeight: '800' },
+    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusText: { fontSize: 13, fontWeight: '600' },
     rowWork: { fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textSecondary },
 
     photoBox: { gap: 12 },
     photoNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-    photoNote: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 18, color: colors.textSecondary },
-    photoButton: { alignItems: 'center', justifyContent: 'center', height: 46, borderRadius: radius.pill, backgroundColor: colors.accent },
+    photoNote: { flex: 1, fontSize: 13, fontWeight: '500', lineHeight: 18, color: colors.textSecondary },
+    photoButton: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 16, backgroundColor: colors.accent },
     photoButtonText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: '#ffffff' },
     photoDone: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    photoDoneText: { fontSize: 12.5, fontWeight: '600', color: colors.success },
+    photoDoneText: { fontSize: 13, fontWeight: '600', color: colors.success },
 
-    noteBox: { gap: 2, padding: 14, borderRadius: 18, backgroundColor: chip },
-    noteLabel: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
+    noteBox: { gap: 2, padding: 14, borderRadius: 16, backgroundColor: chip },
+    noteLabel: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
     noteText: { fontSize: fontSize.sm, lineHeight: 20, color: colors.textSecondary },
-    cancelButton: { alignSelf: 'flex-start', minWidth: 44, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
-    cancelButtonText: { fontSize: 12.5, fontWeight: '800', color: colors.danger },
+    cancelButton: { alignSelf: 'flex-start', minWidth: 44, height: 36, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.danger },
+    cancelButtonText: { fontSize: 13, fontWeight: '600', color: colors.danger },
 
     emptyState: { alignItems: 'center', gap: 8, paddingVertical: spacing.xl },
     emptyText: { fontSize: fontSize.sm, fontWeight: '500', textAlign: 'center', color: colors.textMuted },
 
-    footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
-    submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
+    footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    submit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 54, borderRadius: 18, backgroundColor: colors.accent },
     submitDisabled: { opacity: 0.5 },
     submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
   });

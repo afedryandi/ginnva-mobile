@@ -176,7 +176,7 @@ export default function StaffGuidesScreen() {
               return (
                 <Pressable style={styles.groupHead} onPress={() => (searching ? undefined : toggleCat(row.category))} accessibilityRole="button" accessibilityState={{ expanded: row.open }}>
                   <Text style={styles.groupTitle}>{row.label}</Text>
-                  <View style={styles.groupCount}><Text style={styles.groupCountText}>{row.count}</Text></View>
+                  <Text style={styles.groupCountText}>{row.count}</Text>
                   <View style={{ flex: 1 }} />
                   {searching ? null : <Ionicons name={row.open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />}
                 </Pressable>
@@ -191,9 +191,7 @@ export default function StaffGuidesScreen() {
                     <Text style={styles.title}>{item.title}</Text>
                     <Text style={styles.summary}>{item.summary}</Text>
                   </View>
-                  <View style={styles.chevronWrap}>
-                    <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
-                  </View>
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
                 </Pressable>
 
                 {open ? (
@@ -241,54 +239,50 @@ export default function StaffGuidesScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const border = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
-    searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, height: 52, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: card, ...shadow },
-    searchInput: { flex: 1, height: 52, fontSize: fontSize.sm + 1, color: colors.textPrimary },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
+    searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, height: 50, paddingHorizontal: 16, borderRadius: 18, backgroundColor: card, ...border },
+    searchInput: { flex: 1, height: 50, fontSize: fontSize.sm + 1, color: colors.textPrimary },
     listContent: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: spacing.xxl, flexGrow: 1, gap: 12 },
-    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 20, padding: spacing.md, marginBottom: 6 },
+    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 16, padding: spacing.md, marginBottom: 6 },
     errorText: { color: colors.danger, fontSize: fontSize.sm, fontWeight: '600' },
     emptyState: { alignItems: 'center', paddingVertical: 64, gap: 14 },
-    emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
     emptyText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
 
-    groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 6, paddingHorizontal: 4 },
-    groupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    groupCount: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    groupCountText: { fontSize: 11.5, fontWeight: '800', color: colors.textMuted },
+    groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingVertical: 6, paddingHorizontal: 4 },
+    groupTitle: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+    groupCountText: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
 
-    card: { padding: 20, borderRadius: 26, backgroundColor: card, ...shadow },
+    card: { padding: 20, borderRadius: 20, backgroundColor: card, ...border },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     cardHeadText: { flex: 1, gap: 4 },
-    title: { fontSize: 16.5, fontWeight: '800', letterSpacing: -0.3, lineHeight: 22, color: colors.textPrimary },
+    title: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, lineHeight: 22, color: colors.textPrimary },
     summary: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
-    chevronWrap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
 
-    body: { marginTop: 18, gap: 14, paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    body: { marginTop: 16, gap: 14, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     stepRow: { flexDirection: 'row', gap: 12 },
-    stepNumber: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    stepNumberText: { fontSize: 12.5, fontWeight: '800', color: accentText },
+    stepNumber: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    stepNumberText: { fontSize: 12.5, fontWeight: '700', color: accentText },
     stepText: { flex: 1 },
     stepBody: { fontSize: 14.5, lineHeight: 22, color: colors.textPrimary },
-    tipsLabel: { marginTop: 6, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
+    tipsLabel: { marginTop: 6, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     tipRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-    tipDot: { width: 6, height: 6, borderRadius: 3, marginTop: 8, marginHorizontal: 10, backgroundColor: colors.textMuted },
+    tipDot: { width: 5, height: 5, borderRadius: 3, marginTop: 9, marginHorizontal: 10, backgroundColor: colors.textMuted },
     tipBody: { fontSize: 14, lineHeight: 21, color: colors.textSecondary },
-    bold: { fontWeight: '800' },
-    noteBox: { marginTop: 6, padding: 16, borderRadius: 20, backgroundColor: chip, gap: 6 },
+    bold: { fontWeight: '700' },
+    noteBox: { marginTop: 6, padding: 16, borderRadius: 16, backgroundColor: chip, gap: 6 },
     footer: { marginTop: 4, fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
   });
 }

@@ -135,7 +135,7 @@ export default function InventoryScanScreen() {
           <Pressable onPress={() => router.back()} style={styles.roundButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kembali">
             <Ionicons name="chevron-back" size={22} color={iconColor} />
           </Pressable>
-          <Text style={styles.title} numberOfLines={1}>{mode === 'scan' ? 'Scan Barang' : 'Cari Barang'}</Text>
+          <Text style={styles.title} numberOfLines={1}>{mode === 'scan' ? 'Scan barang' : 'Cari barang'}</Text>
           <Pressable onPress={() => router.push('/staff/inventory/history' as never)} style={styles.roundButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Riwayat keluar masuk">
             <Ionicons name="time-outline" size={22} color={iconColor} />
           </Pressable>
@@ -144,8 +144,8 @@ export default function InventoryScanScreen() {
         {/* Pindah mode: selalu terlihat di kedua mode, jadi tidak perlu menebak ikon di pojok. */}
         <View style={styles.segment}>
           {([
-            { key: 'scan', label: 'Scan QR', icon: 'qr-code-outline' },
-            { key: 'search', label: 'Cari Manual', icon: 'search-outline' },
+            { key: 'scan', label: 'Scan QR' },
+            { key: 'search', label: 'Cari manual' },
           ] as const).map((m) => {
             const active = mode === m.key;
             return (
@@ -156,7 +156,6 @@ export default function InventoryScanScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Ionicons name={m.icon} size={16} color={active ? styles.segmentTextActive.color : styles.segmentText.color} />
                 <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{m.label}</Text>
               </Pressable>
             );
@@ -199,14 +198,14 @@ export default function InventoryScanScreen() {
             ) : searchError ? (
               <View style={styles.centerState}>
                 <View style={styles.emptyIconWrap}>
-                  <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+                  <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
                 </View>
                 <Text style={styles.centerStateText}>{searchError}</Text>
               </View>
             ) : items.length === 0 ? (
               <View style={styles.centerState}>
                 <View style={styles.emptyIconWrap}>
-                  <Ionicons name="cube-outline" size={34} color={colors.textMuted} />
+                  <Ionicons name="cube-outline" size={28} color={colors.textMuted} />
                 </View>
                 <Text style={styles.emptyTitle}>Barang tidak ditemukan</Text>
                 <Text style={styles.centerStateText}>{searchHint ?? 'Coba kata kunci lain, atau scan QR pada barangnya.'}</Text>
@@ -228,9 +227,6 @@ export default function InventoryScanScreen() {
                       onPress={() => router.push({ pathname: '/staff/inventory/[code]', params: { code: item.code } } as never)}
                       accessibilityRole="button"
                     >
-                      <View style={styles.rowIcon}>
-                        <Ionicons name="cube-outline" size={20} color={colors.textSecondary} />
-                      </View>
                       <View style={{ flex: 1, gap: 3 }}>
                         <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
                         <Text style={styles.rowCategory} numberOfLines={2}>
@@ -238,10 +234,7 @@ export default function InventoryScanScreen() {
                             .filter(Boolean)
                             .join(' · ')}
                         </Text>
-                        <View style={[styles.statusBadge, inStock ? styles.statusOk : styles.statusOut]}>
-                          <Ionicons name={inStock ? 'checkmark-circle' : 'arrow-up-circle'} size={13} color={inStock ? colors.success : colors.textSecondary} />
-                          <Text style={[styles.statusText, { color: inStock ? colors.success : colors.textSecondary }]}>{inStock ? 'Ada Stok' : 'Sudah Keluar'}</Text>
-                        </View>
+                        <Text style={[styles.statusText, { color: inStock ? colors.success : colors.textMuted }]}>{inStock ? 'Ada stok' : 'Sudah keluar'}</Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                     </PressableScale>
@@ -255,14 +248,13 @@ export default function InventoryScanScreen() {
           <View style={styles.scannerWrap}>
             {scanMessage ? (
               <View style={styles.scanBanner}>
-                <Ionicons name="information-circle" size={18} color={colors.warning} />
                 <Text style={styles.scanBannerText}>{scanMessage}</Text>
               </View>
             ) : null}
             {!permission?.granted ? (
               <View style={styles.permissionState}>
                 <View style={styles.permissionIcon}>
-                  <Ionicons name="camera-outline" size={32} color="#ffffff" />
+                  <Ionicons name="camera-outline" size={26} color="#ffffff" />
                 </View>
                 <Text style={styles.permissionText}>
                   {permission && !permission.canAskAgain
@@ -270,17 +262,17 @@ export default function InventoryScanScreen() {
                     : 'Aplikasi butuh izin kamera untuk memindai QR barang.'}
                 </Text>
                 <PressableScale style={styles.retryButton} onPress={permission && !permission.canAskAgain ? Linking.openSettings : requestPermission}>
-                  <Text style={styles.retryText}>{permission && !permission.canAskAgain ? 'Buka Pengaturan' : 'Izinkan Kamera'}</Text>
+                  <Text style={styles.retryText}>{permission && !permission.canAskAgain ? 'Buka pengaturan' : 'Izinkan kamera'}</Text>
                 </PressableScale>
               </View>
             ) : cameraError ? (
               <View style={styles.permissionState}>
                 <View style={styles.permissionIcon}>
-                  <Ionicons name="alert-circle-outline" size={32} color="#ffffff" />
+                  <Ionicons name="alert-circle-outline" size={26} color="#ffffff" />
                 </View>
                 <Text style={styles.permissionText}>Kamera gagal dibuka. Coba restart aplikasi atau periksa izin kamera di pengaturan.</Text>
                 <PressableScale style={styles.retryButton} onPress={() => setCameraError(false)}>
-                  <Text style={styles.retryText}>Coba Lagi</Text>
+                  <Text style={styles.retryText}>Coba lagi</Text>
                 </PressableScale>
               </View>
             ) : (
@@ -302,7 +294,6 @@ export default function InventoryScanScreen() {
                 </View>
                 <View style={styles.hintWrap} pointerEvents="none">
                   <View style={styles.hintPill}>
-                    <Ionicons name="qr-code-outline" size={16} color="#ffffff" />
                     <Text style={styles.scanHint}>Arahkan kamera ke QR</Text>
                   </View>
                 </View>
@@ -316,13 +307,10 @@ export default function InventoryScanScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean, scanFrameSize: number, scanMode: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const CORNER = 34;
   const CORNER_W = 5;
 
@@ -331,19 +319,19 @@ function createStyles(colors: typeof darkColors, isDark: boolean, scanFrameSize:
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     roundButton: {
-      width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: scanMode ? 'rgba(255,255,255,0.14)' : card, borderWidth: scanMode ? 0 : 1, borderColor: line,
+      width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: scanMode ? 'rgba(255,255,255,0.12)' : card, borderWidth: StyleSheet.hairlineWidth, borderColor: scanMode ? 'rgba(255,255,255,0.28)' : line,
     },
-    title: { flex: 1, fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: scanMode ? '#ffffff' : colors.textPrimary },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: scanMode ? '#ffffff' : colors.textPrimary },
 
-    segment: { flexDirection: 'row', marginHorizontal: 20, padding: 4, borderRadius: radius.pill, backgroundColor: scanMode ? 'rgba(255,255,255,0.12)' : chip },
-    segmentItem: { flex: 1, height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.pill },
-    segmentItemActive: { backgroundColor: scanMode ? '#ffffff' : card, ...(scanMode ? {} : shadow) },
-    segmentText: { fontSize: 14, fontWeight: '700', color: scanMode ? 'rgba(255,255,255,0.75)' : colors.textMuted },
-    segmentTextActive: { color: scanMode ? '#14141b' : colors.textPrimary },
+    segment: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: 20 },
+    segmentItem: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: scanMode ? 'transparent' : card, borderWidth: StyleSheet.hairlineWidth, borderColor: scanMode ? 'rgba(255,255,255,0.28)' : line },
+    segmentItemActive: { backgroundColor: scanMode ? '#ffffff' : colors.accent, borderColor: scanMode ? '#ffffff' : colors.accent },
+    segmentText: { fontSize: 14, fontWeight: '600', color: scanMode ? 'rgba(255,255,255,0.8)' : colors.textSecondary },
+    segmentTextActive: { color: scanMode ? '#14141b' : '#ffffff' },
 
     // Mode Scan
-    scannerWrap: { flex: 1, margin: 20, borderRadius: 32, overflow: 'hidden', backgroundColor: '#000000' },
+    scannerWrap: { flex: 1, margin: 20, borderRadius: 28, overflow: 'hidden', backgroundColor: '#000000' },
     camera: { flex: 1 },
     scanFrameContainer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', paddingBottom: 40 },
     scanFrame: { width: scanFrameSize, height: scanFrameSize },
@@ -353,49 +341,45 @@ function createStyles(colors: typeof darkColors, isDark: boolean, scanFrameSize:
     cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_W, borderLeftWidth: CORNER_W, borderBottomLeftRadius: 18 },
     cornerBR: { bottom: 0, right: 0, borderBottomWidth: CORNER_W, borderRightWidth: CORNER_W, borderBottomRightRadius: 18 },
     hintWrap: { position: 'absolute', bottom: spacing.lg, left: spacing.md, right: spacing.md, alignItems: 'center' },
-    hintPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.55)' },
+    hintPill: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
     scanHint: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
     scanBanner: {
       position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, zIndex: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-      paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.warningBg,
+      paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.warning,
     },
-    scanBannerText: { flexShrink: 1, fontSize: fontSize.sm, fontWeight: '700', color: colors.warning },
+    scanBannerText: { flexShrink: 1, fontSize: fontSize.sm, fontWeight: '600', color: '#ffffff' },
     permissionState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-    permissionIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+    permissionIcon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
     permissionText: { fontSize: fontSize.sm, color: '#ffffff', textAlign: 'center', lineHeight: 22 },
-    retryButton: { paddingHorizontal: spacing.xl, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: radius.pill },
-    retryText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '700' },
+    retryButton: { paddingHorizontal: spacing.xl, height: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 16 },
+    retryText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '600' },
 
     // Mode Cari
     searchWrap: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: 20, marginTop: spacing.md, paddingHorizontal: 16, height: 52,
-      borderRadius: 26, borderWidth: 1, borderColor: line, backgroundColor: card, ...shadow,
+      borderRadius: 16, backgroundColor: card, ...hair,
     },
     searchInput: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary },
-    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.md, borderBottomWidth: 1, borderBottomColor: line },
+    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     tab: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 8 },
-    tabText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
+    tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
     tabTextActive: { color: colors.textPrimary },
     tabBar: { height: 3, width: '60%', borderRadius: 2, backgroundColor: 'transparent' },
     tabBarActive: { backgroundColor: colors.accent },
 
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
     row: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, padding: 16, marginBottom: spacing.sm + 2,
-      backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, ...shadow,
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, padding: 18, marginBottom: spacing.sm + 2,
+      backgroundColor: card, borderRadius: 22, ...hair,
     },
-    rowIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    rowName: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    rowName: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     rowCategory: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
-    statusBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, marginTop: 2 },
-    statusOk: { backgroundColor: colors.successBg },
-    // "Sudah Keluar" adalah keadaan normal, bukan galat: netral, tidak merah.
-    statusOut: { backgroundColor: chip },
-    statusText: { fontSize: 12, fontWeight: '700' },
+    // "Sudah keluar" adalah keadaan normal, bukan galat: netral, tidak merah.
+    statusText: { fontSize: 12.5, fontWeight: '600', marginTop: 2 },
   });
 }

@@ -39,6 +39,8 @@ export default function SpkDamageScreen() {
   const [error, setError] = useState<string | null>(null);
   const [marks, setMarks] = useState<DamageMark[]>([]);
   const [saving, setSaving] = useState(false);
+  // Setelah titik kerusakan tersimpan, kondisi kendaraan tidak bisa diubah lagi. Inspeksi yang ditunda (belum ada titik) masih bisa diisi.
+  const [locked, setLocked] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -46,6 +48,7 @@ export default function SpkDamageScreen() {
       .then((res) => {
         setSpk(res.data);
         setMarks(res.data.damage_marks ?? []);
+        setLocked((res.data.damage_marks ?? []).length > 0);
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'SPK tidak ditemukan.'))
       .finally(() => setLoading(false));
@@ -82,13 +85,11 @@ export default function SpkDamageScreen() {
           <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={1}>Kondisi Kendaraan</Text>
+          <Text style={styles.title} numberOfLines={1}>Kondisi kendaraan</Text>
           {spk ? <Text style={styles.subtitle} numberOfLines={1}>{spk.spk_number}</Text> : null}
         </View>
         {ready ? (
-          <View style={[styles.countBadge, marks.length > 0 && styles.countBadgeOn]}>
-            <Text style={[styles.countText, marks.length > 0 && styles.countTextOn]}>{marks.length} titik</Text>
-          </View>
+          <Text style={[styles.countText, marks.length > 0 && styles.countTextOn]}>{marks.length} titik</Text>
         ) : null}
       </View>
 
@@ -106,10 +107,15 @@ export default function SpkDamageScreen() {
         <>
           <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
             <View style={styles.card}>
-              <DamageDiagram marks={marks} onChange={setMarks} colors={colors} />
+              <DamageDiagram marks={marks} onChange={setMarks} colors={colors} readOnly={locked} />
             </View>
           </ScrollView>
 
+          {locked ? (
+            <View style={styles.footer}>
+              <Text style={styles.lockedNote}>Kondisi kendaraan sudah disimpan dan tidak bisa diubah lagi. Perubahan hanya bisa lewat admin panel oleh akun akses penuh.</Text>
+            </View>
+          ) : (
           <View style={styles.footer}>
             <PressableScale
               style={[styles.submit, saving && styles.submitDisabled]}
@@ -121,13 +127,11 @@ export default function SpkDamageScreen() {
               {saving ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
-                <>
-                  <Ionicons name="checkmark-circle-outline" size={22} color="#ffffff" />
-                  <Text style={styles.submitText}>Simpan Kondisi Kendaraan</Text>
-                </>
+                <Text style={styles.submitText}>Simpan kondisi kendaraan</Text>
               )}
             </PressableScale>
           </View>
+          )}
         </>
       )}
     </SafeAreaView>
@@ -136,45 +140,40 @@ export default function SpkDamageScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: number) {
   // Sama dengan layar SPK lainnya: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    countBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: chip },
-    countBadgeOn: { backgroundColor: colors.accentSoft },
-    countText: { fontSize: 13, fontWeight: '700', color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    countText: { fontSize: 14, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     countTextOn: { color: accentText },
 
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+    emptyIconWrap: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs, ...hair },
+    emptyTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
 
     form: { paddingHorizontal: 20, paddingBottom: spacing.xl },
-    card: { padding: 16, borderRadius: 28, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    card: { padding: 16, borderRadius: 22, backgroundColor: card, ...hair },
 
     footer: {
       paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insetsBottom, 12),
-      backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line,
+      backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line,
     },
     submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18, backgroundColor: colors.accent,
     },
+    lockedNote: { fontSize: 13, fontWeight: '400', lineHeight: 19, textAlign: 'center', color: colors.textMuted },
     submitDisabled: { opacity: 0.7 },
-    submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
+    submitText: { fontSize: fontSize.base, fontWeight: '600', color: '#ffffff' },
   });
 }

@@ -56,10 +56,13 @@ export default function DamageDiagram({
   marks,
   onChange,
   colors,
+  readOnly = false,
 }: {
   marks: DamageMark[];
   onChange: (marks: DamageMark[]) => void;
   colors: typeof darkColors;
+  // Hanya melihat: tanpa pilihan tambah/hapus, ketukan tidak mengubah titik; zoom dan geser tetap bisa.
+  readOnly?: boolean;
 }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Jumlah titik per jenis kerusakan (hanya jenis yang dipakai), untuk ringkasan di bawah gambar.
@@ -192,22 +195,23 @@ export default function DamageDiagram({
           }
 
           const wasTap = Math.abs(gesture.dx) < TAP_MOVE_THRESHOLD && Math.abs(gesture.dy) < TAP_MOVE_THRESHOLD;
-          if (wasTap && !hadMultiTouch.current && e.nativeEvent.changedTouches.length === 1) {
+          if (!readOnly && wasTap && !hadMultiTouch.current && e.nativeEvent.changedTouches.length === 1) {
             handleTapAt(e.nativeEvent.locationX, e.nativeEvent.locationY);
           }
 
           hadMultiTouch.current = false;
         },
       }),
-    [boxSize.width, boxSize.height]
+    [boxSize.width, boxSize.height, readOnly]
   );
 
   return (
     <View style={styles.root}>
       {/* Pilihan mode: Tambah atau Hapus titik */}
+      {!readOnly ? (
       <View style={styles.segment}>
         <Pressable
-          style={[styles.segmentItem, mode === 'add' && styles.segmentItemActive]}
+          style={[styles.segmentItem, mode === 'add' && { borderColor: colors.accent, backgroundColor: colors.accent }]}
           onPress={() => {
             hapticLight();
             setMode('add');
@@ -215,11 +219,10 @@ export default function DamageDiagram({
           accessibilityRole="button"
           accessibilityState={{ selected: mode === 'add' }}
         >
-          <Ionicons name="add-circle-outline" size={18} color={mode === 'add' ? colors.accent : colors.textMuted} />
           <Text style={[styles.segmentText, mode === 'add' && styles.segmentTextActive]}>Tambah titik</Text>
         </Pressable>
         <Pressable
-          style={[styles.segmentItem, mode === 'remove' && styles.segmentItemActive]}
+          style={[styles.segmentItem, mode === 'remove' && { borderColor: colors.danger, backgroundColor: colors.danger }]}
           onPress={() => {
             hapticLight();
             setMode('remove');
@@ -227,20 +230,20 @@ export default function DamageDiagram({
           accessibilityRole="button"
           accessibilityState={{ selected: mode === 'remove' }}
         >
-          <Ionicons name="trash-outline" size={18} color={mode === 'remove' ? colors.danger : colors.textMuted} />
           <Text style={[styles.segmentText, mode === 'remove' && styles.segmentTextActive]}>Hapus titik</Text>
         </Pressable>
       </View>
+      ) : null}
 
       {/* Jenis kerusakan: kode dan namanya tampil langsung, tidak perlu mencocokkan dengan keterangan di bawah */}
-      {mode === 'add' ? (
+      {readOnly ? null : mode === 'add' ? (
         <View style={styles.codeRow}>
           {DAMAGE_CODES.map((c) => {
             const active = activeCode === c.value;
             return (
               <Pressable
                 key={c.value}
-                style={[styles.codePill, active && { backgroundColor: `${c.color}22`, borderColor: c.color }]}
+                style={[styles.codePill, active && { borderColor: c.color }]}
                 onPress={() => {
                   hapticLight();
                   setActiveCode(c.value);
@@ -259,7 +262,6 @@ export default function DamageDiagram({
         </View>
       ) : (
         <View style={styles.hintBox}>
-          <Ionicons name="hand-left-outline" size={16} color={colors.danger} />
           <Text style={styles.hintText}>Ketuk titik pada gambar untuk menghapusnya.</Text>
         </View>
       )}
@@ -289,12 +291,11 @@ export default function DamageDiagram({
         </Animated.View>
 
         <Pressable style={styles.resetZoomBtn} onPress={resetZoom} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kembalikan zoom">
-          <Ionicons name="scan-outline" size={17} color="#ffffff" />
+          <Ionicons name="scan-outline" size={17} color={colors.textSecondary} />
         </Pressable>
       </View>
 
       <View style={styles.zoomHint}>
-        <Ionicons name="expand-outline" size={14} color={colors.textMuted} />
         <Text style={styles.zoomHintText}>Cubit dua jari untuk zoom, geser untuk melihat detail.</Text>
       </View>
 
@@ -320,41 +321,36 @@ export default function DamageDiagram({
 function createStyles(colors: typeof darkColors) {
   // Kotak lembut untuk kontrol di dalam kartu putih; di mode gelap memakai tingkat abu bawaan aplikasi.
   const isDark = colors.bg === darkColors.bg;
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
-  const card = isDark ? colors.surface : '#ffffff';
+  const line = isDark ? colors.border : '#e8e8ee';
 
   return StyleSheet.create({
     root: { gap: 14 },
 
-    segment: { flexDirection: 'row', padding: 4, borderRadius: 18, backgroundColor: chip },
-    segmentItem: { flex: 1, height: 42, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-    segmentItemActive: {
-      backgroundColor: card,
-      shadowColor: '#14141b', shadowOffset: { width: 0, height: 1 }, shadowOpacity: isDark ? 0.4 : 0.12, shadowRadius: 3, elevation: 2,
-    },
-    segmentText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
-    segmentTextActive: { fontWeight: '700', color: colors.textPrimary },
+    segment: { flexDirection: 'row', gap: 10 },
+    segmentItem: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    segmentText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
+    segmentTextActive: { color: '#ffffff' },
 
     codeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     codePill: {
-      flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 12, borderRadius: radius.pill,
-      borderWidth: 1.5, borderColor: 'transparent', backgroundColor: chip,
+      flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 7, paddingRight: 12, borderRadius: 14,
+      borderWidth: 1, borderColor: line,
     },
     codeDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    codeDotText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+    codeDotText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
     codeLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-    codeLabelActive: { fontWeight: '800', color: colors.textPrimary },
+    codeLabelActive: { fontWeight: '700', color: colors.textPrimary },
 
-    hintBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.dangerBg },
-    hintText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.danger },
+    hintBox: { padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.danger },
+    hintText: { fontSize: 13, fontWeight: '500', color: colors.danger },
 
     diagramBox: {
       width: '100%',
       aspectRatio: DIAGRAM_ASPECT_RATIO,
       backgroundColor: '#ffffff',
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: isDark ? colors.border : '#e8e8ee',
+      borderRadius: 16,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: line,
       overflow: 'hidden',
       alignSelf: 'center',
     },
@@ -369,7 +365,7 @@ function createStyles(colors: typeof darkColors) {
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: 'rgba(20,20,27,0.62)',
+      backgroundColor: '#ffffff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#e8e8ee',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -388,15 +384,15 @@ function createStyles(colors: typeof darkColors) {
     },
     markDotText: { color: '#ffffff', fontSize: 7, fontWeight: '800' },
 
-    zoomHint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    zoomHintText: { flex: 1, fontSize: 12, fontWeight: '500', color: colors.textMuted },
+    zoomHint: { flexDirection: 'row' },
+    zoomHintText: { flex: 1, fontSize: 13, fontWeight: '400', color: colors.textMuted },
 
-    summary: { gap: 8, paddingTop: 14, borderTopWidth: 1, borderTopColor: isDark ? colors.border : '#e8e8ee' },
-    summaryTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
+    summary: { gap: 10, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    summaryTitle: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
     summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: chip },
+    summaryChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     summaryDot: { width: 8, height: 8, borderRadius: 4 },
     summaryText: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
-    summaryCount: { fontSize: 12.5, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    summaryCount: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   });
 }

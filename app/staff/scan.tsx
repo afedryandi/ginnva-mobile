@@ -37,7 +37,7 @@ export default function StaffGeneralScanScreen() {
       ) : (
         <View style={styles.denied}>
           <View style={styles.deniedIcon}>
-            <Ionicons name="lock-closed-outline" size={32} color="#ffffff" />
+            <Ionicons name="lock-closed-outline" size={26} color="#ffffff" />
           </View>
           <Text style={styles.deniedText}>Akun ini belum diberi akses ke gudang. Minta admin membuka menu Produk PPF/WF atau Bahan Baku di Hak Akses.</Text>
         </View>
@@ -49,11 +49,11 @@ export default function StaffGeneralScanScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0b0b10' },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
   headerText: { flex: 1, gap: 2 },
-  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: '#ffffff' },
+  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: '#ffffff' },
   subtitle: { fontSize: 12.5, fontWeight: '500', color: 'rgba(255,255,255,0.65)' },
   denied: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: 60 },
-  deniedIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  deniedIcon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
   deniedText: { fontSize: 14, color: '#ffffff', textAlign: 'center', lineHeight: 22 },
 });

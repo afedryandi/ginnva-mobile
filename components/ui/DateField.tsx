@@ -107,9 +107,7 @@ export default function DateField({ value, onChange, placeholder, minDate, maxDa
   return (
     <>
       <PressableScale style={styles.field} onPress={openPicker} scaleTo={0.985} accessibilityRole="button" accessibilityLabel={value ? `Tanggal ${formatKey(value)}` : placeholder}>
-        <View style={styles.fieldIcon}>
-          <Ionicons name="calendar-outline" size={17} color={styles.accentText.color} />
-        </View>
+        <Ionicons name="calendar-outline" size={20} color={colors.textMuted} />
         <Text style={[styles.fieldText, !value && styles.fieldPlaceholder]}>{value ? formatKey(value) : placeholder}</Text>
         {allowClear && value ? (
           <Pressable hitSlop={10} onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Hapus tanggal">
@@ -268,7 +266,6 @@ export default function DateField({ value, onChange, placeholder, minDate, maxDa
             <View style={styles.footer}>
               {!isDisabled(today) ? (
                 <PressableScale style={styles.todayButton} onPress={() => { onChange(today); setOpen(false); }}>
-                  <Ionicons name="today-outline" size={16} color={styles.accentText.color} />
                   <Text style={styles.todayButtonText}>Hari ini</Text>
                 </PressableScale>
               ) : <View />}
@@ -288,14 +285,14 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
   const sheetBg = isDark ? colors.surface : '#ffffff';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
+  const fieldBg = isDark ? colors.surface : '#ffffff';
   const gridWidth = cellWidth * 7;
 
   return StyleSheet.create({
     accentText: { color: accentText },
 
-    field: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2, minHeight: 50, paddingLeft: 8, paddingRight: 16, borderRadius: 18, backgroundColor: chip, marginBottom: spacing.sm },
-    fieldIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    fieldText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
+    field: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, borderRadius: 16, backgroundColor: fieldBg, borderWidth: StyleSheet.hairlineWidth, borderColor: line, marginBottom: spacing.sm },
+    fieldText: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '500', color: colors.textPrimary },
     fieldPlaceholder: { fontWeight: '500', color: colors.textMuted },
 
     backdrop: { flex: 1, backgroundColor: 'rgba(10,10,16,0.5)', justifyContent: 'flex-end' },
@@ -303,12 +300,12 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: line },
 
     monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    navButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    monthTitle: { flex: 1, textAlign: 'center', fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    navButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    monthTitle: { flex: 1, textAlign: 'center', fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     titleGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-    titleChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: chip },
-    titleChipActive: { backgroundColor: colors.accentSoft },
-    titleChipText: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+    titleChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, paddingHorizontal: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    titleChipActive: { borderColor: accentText },
+    titleChipText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
     titleChipTextActive: { color: accentText },
 
     weekRow: { flexDirection: 'row', width: gridWidth, alignSelf: 'center' },
@@ -317,31 +314,28 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
 
     grid: { flexDirection: 'row', flexWrap: 'wrap', width: gridWidth, alignSelf: 'center' },
     cell: { width: cellWidth, alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
-    day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    dayToday: { backgroundColor: colors.accentSoft },
-    daySelected: {
-      backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.3, shadowRadius: 10, elevation: 4,
-    },
+    day: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    dayToday: { borderWidth: 1, borderColor: accentText },
+    daySelected: { backgroundColor: colors.accent },
     dayText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     dayTextSunday: { color: accentText },
-    dayTextToday: { color: accentText, fontWeight: '800' },
+    dayTextToday: { color: accentText, fontWeight: '700' },
     dayTextDisabled: { color: colors.textMuted, opacity: 0.35 },
-    dayTextSelected: { color: '#ffffff', fontWeight: '800' },
+    dayTextSelected: { color: '#ffffff', fontWeight: '700' },
 
     // Pilih bulan / tahun: 3 kolom x 4 baris.
     pickGrid: { flexDirection: 'row', flexWrap: 'wrap', width: gridWidth, alignSelf: 'center', paddingVertical: spacing.xs },
     pickCell: { width: Math.floor(gridWidth / 3), alignItems: 'center', paddingVertical: 6 },
-    pickPill: { width: Math.floor(gridWidth / 3) - 12, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    pickPillActive: { backgroundColor: colors.accent },
+    pickPill: { width: Math.floor(gridWidth / 3) - 12, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    pickPillActive: { backgroundColor: colors.accent, borderColor: colors.accent },
     pickPillDisabled: { opacity: 0.35 },
     pickText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    pickTextActive: { color: '#ffffff', fontWeight: '800' },
+    pickTextActive: { color: '#ffffff', fontWeight: '700' },
 
     footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.xs },
-    todayButton: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
+    todayButton: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 48, paddingHorizontal: 20, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
     todayButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: accentText },
-    closeButton: { height: 44, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
+    closeButton: { height: 48, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: chip },
     closeButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
   });
 }

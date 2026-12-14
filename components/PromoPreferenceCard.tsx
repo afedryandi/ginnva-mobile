@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Switch, View } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText as Text } from '@/components/ui/AppText';
 import { darkColors } from '@/constants/theme';
@@ -64,11 +65,9 @@ export default function PromoPreferenceCard() {
       {saving ? (
         <ActivityIndicator color={colors.accent} />
       ) : (
-        <Switch
+        <Toggle
           value={optIn}
           onValueChange={toggle}
-          trackColor={{ true: colors.accent, false: colors.borderStrong }}
-          thumbColor="#ffffff"
           accessibilityLabel="Terima notifikasi promo"
         />
       )}

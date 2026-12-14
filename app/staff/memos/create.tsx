@@ -39,9 +39,6 @@ function Section({ icon, title, optional, hint, styles, accentText, children }: 
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <View style={styles.sectionIcon}>
-          <Ionicons name={icon} size={17} color={accentText} />
-        </View>
         <Text style={styles.sectionTitle}>{title}</Text>
         {optional ? <Text style={styles.optionalTag}>Opsional</Text> : null}
       </View>
@@ -69,6 +66,8 @@ export default function CreateMemoScreen() {
   const [storeId, setStoreId] = useState<number | null>(null);
   const [vehicleBrand, setVehicleBrand] = useState('');
   const [vehicleModel, setVehicleModel] = useState('');
+  const [vehicleVariant, setVehicleVariant] = useState('');
+  const [vehicleYear, setVehicleYear] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
   // Installer / Installer Leader wajib mengisi kendaraan, dan memo mereka diajukan ke store manager (barang dicatat gudang setelah disetujui).
   const isRequester = !!staff?.can_request_memo || !isFullAccess;
@@ -76,11 +75,18 @@ export default function CreateMemoScreen() {
   const [spkNumber, setSpkNumber] = useState('');
   // SPK terkait (opsional), alur Booking -> SPK -> Memo. Datang dari tombol "Buat Memo Barang" di layar SPK (params) atau dipilih lewat tanda panah
   // di kolom Nomor SPK. Nomor yang diketik manual tetap boleh untuk memo tanpa SPK terdaftar (tidak tertaut).
-  const params = useLocalSearchParams<{ spkId?: string; spkNumber?: string; spkCustomer?: string; spkStoreId?: string; spkBrand?: string; spkPlate?: string }>();
+  const params = useLocalSearchParams<{ spkId?: string; spkNumber?: string; spkCustomer?: string; spkStoreId?: string; spkLinked?: string; spkBrand?: string; spkModel?: string; spkVariant?: string; spkYear?: string; spkPlate?: string }>();
   const [spk, setSpk] = useState<{ id: number; spk_number: string; customer_name: string | null } | null>(null);
   const prefilledStore = useRef<number | null>(null);
   // Tautan ke booking (opsional): hanya booking toko memo yang belum selesai dan belum bermemo.
   const [booking, setBooking] = useState<BookingOption | null>(null);
+  // SPK terpilih yang terikat booking: kendaraan dibaca dari booking dan tidak bisa diketik (Fase 0 rombakan alur).
+  const [spkHasBooking, setSpkHasBooking] = useState(false);
+  const vehicleLocked = !!booking || (spkHasBooking && !!spk);
+  // Dibuka dari tombol di Detail SPK: SPK dan data kendaraan yang ikut terbawa tidak bisa diubah di sini (koreksinya di SPK). Kolom kendaraan yang
+  // kosong di SPK tetap boleh diisi, supaya syarat wajib isi tetap bisa dipenuhi.
+  const fromSpk = Number(params.spkId) > 0;
+  const carriedLocked = (carried?: string) => fromSpk && !!carried?.trim();
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +103,9 @@ export default function CreateMemoScreen() {
     const id = Number(params.spkId);
     if (!id) return;
     setSpk({ id, spk_number: params.spkNumber ?? '', customer_name: params.spkCustomer ?? null });
+    setSpkHasBooking(params.spkLinked === '1');
     setSpkNumber(params.spkNumber ?? '');
-    applyVehicle(params.spkBrand, params.spkPlate);
+    applyVehicle({ brand: params.spkBrand, model: params.spkModel, variant: params.spkVariant, year: params.spkYear, plate: params.spkPlate });
     const store = Number(params.spkStoreId);
     if (isFullAccess && store) {
       prefilledStore.current = store;
@@ -109,27 +116,40 @@ export default function CreateMemoScreen() {
 
   // Ganti toko (akses penuh) membatalkan booking dan SPK yang sudah dipilih, karena keduanya harus milik toko memo.
   // Toko yang baru saja diisi dari SPK dilewati (SPK itu memang milik toko tersebut).
+  // Lewati saat layar pertama dibuka: tanpa ini SPK yang baru terbawa dari Detail SPK langsung terhapus lagi (galat "Pilih SPK dulu").
+  const storeEffectReady = useRef(false);
   useEffect(() => {
+    if (!storeEffectReady.current) {
+      storeEffectReady.current = true;
+      return;
+    }
     setBooking(null);
     if (storeId !== null && storeId === prefilledStore.current) return;
     setSpk(null);
   }, [storeId]);
 
-  // Merek dan tipe pada SPK tersimpan satu teks ("Toyota Avanza"): kata pertama jadi merek, sisanya tipe. Hanya mengisi yang masih kosong.
-  const applyVehicle = (brandModel?: string | null, plate?: string | null) => {
-    const text = (brandModel ?? '').trim();
-    if (text) {
-      const [first, ...rest] = text.split(/\s+/);
-      setVehicleBrand((cur) => cur || first);
-      if (rest.length) setVehicleModel((cur) => cur || rest.join(' '));
+  // Kendaraan dari SPK atau booking terisi apa adanya per kolom (merek, model, varian, tahun, plat), tanpa menebak dari satu teks. Hanya mengisi yang
+  // masih kosong. SPK lama menyimpan merek + model + varian di kolom merek; itu ikut utuh ke kolom Merek dan bisa dirapikan manual.
+  const applyVehicle = (v: { brand?: string | null; model?: string | null; variant?: string | null; year?: string | number | null; plate?: string | null }) => {
+    if (v.brand) setVehicleBrand((cur) => cur || String(v.brand));
+    if (v.model) setVehicleModel((cur) => cur || String(v.model));
+    if (v.variant) setVehicleVariant((cur) => cur || String(v.variant));
+    if (v.year) setVehicleYear((cur) => cur || String(v.year));
+    if (v.plate) setVehiclePlate((cur) => cur || String(v.plate));
+  };
+
+  const pickBooking = (picked: BookingOption | null) => {
+    setBooking(picked);
+    if (picked) {
+      applyVehicle({ brand: picked.vehicle_brand, model: picked.vehicle_model, variant: picked.vehicle_variant, year: picked.vehicle_year, plate: picked.vehicle_plate });
     }
-    if (plate) setVehiclePlate((cur) => cur || plate);
   };
 
   const pickSpk = (picked: SpkOption) => {
     setSpk({ id: picked.id, spk_number: picked.spk_number, customer_name: picked.customer_name });
+    setSpkHasBooking(!!picked.booking_id);
     setSpkNumber(picked.spk_number);
-    applyVehicle(picked.vehicle_brand, picked.vehicle_plate);
+    applyVehicle({ brand: picked.vehicle_brand, model: picked.vehicle_model, variant: picked.vehicle_variant, year: picked.vehicle_year, plate: picked.vehicle_plate });
   };
 
   // Mengetik nomor yang berbeda dari SPK yang dipilih melepas tautan (nomor manual = memo tanpa SPK terdaftar).
@@ -144,8 +164,12 @@ export default function CreateMemoScreen() {
       setError('Pilih toko dulu.');
       return;
     }
+    if (!spk && !booking) {
+      setError('Pilih SPK dulu. Memo selalu terikat ke pekerjaan.');
+      return;
+    }
     if (vehicleRequired && (!vehicleBrand.trim() || !vehicleModel.trim() || !vehiclePlate.trim())) {
-      setError('Isi merek, tipe, dan plat nomor kendaraan.');
+      setError('Isi merek, model, dan plat nomor kendaraan.');
       return;
     }
     setSubmitting(true);
@@ -156,6 +180,8 @@ export default function CreateMemoScreen() {
         body: JSON.stringify({
           vehicle_brand: vehicleBrand.trim() || null,
           vehicle_model: vehicleModel.trim() || null,
+          vehicle_variant: vehicleVariant.trim() || null,
+          vehicle_year: vehicleYear.trim() ? Number(vehicleYear) : null,
           vehicle_plate: vehiclePlate.trim() || null,
           spk_number: spkNumber.trim() || null,
           spk_id: spk?.id ?? null,
@@ -211,7 +237,8 @@ export default function CreateMemoScreen() {
                     return (
                       <Pressable
                         key={s.id}
-                        style={[styles.storeChip, active && styles.storeChipActive]}
+                        style={[styles.storeChip, active && styles.storeChipActive, fromSpk && !active && { opacity: 0.4 }]}
+                        disabled={fromSpk}
                         onPress={() => {
                           hapticLight();
                           setStoreId(s.id);
@@ -219,7 +246,6 @@ export default function CreateMemoScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                       >
-                        {active ? <Ionicons name="checkmark" size={15} color="#ffffff" /> : null}
                         <Text style={[styles.storeChipText, active && styles.storeChipTextActive]}>{s.name}</Text>
                       </Pressable>
                     );
@@ -235,30 +261,38 @@ export default function CreateMemoScreen() {
             <Section
               icon="link-outline"
               title="Booking"
-              optional
-              hint="Tautkan supaya bahan yang dipakai ikut biaya booking itu. Hanya booking toko ini yang belum selesai dan belum bermemo."
+              hint="Pilih booking atau SPK; salah satunya wajib. Hanya booking toko ini yang belum selesai dan belum bermemo."
               styles={styles}
               accentText={accentText}
             >
-              <BookingPicker value={booking} onChange={setBooking} storeId={isFullAccess ? storeId : null} requireStore={isFullAccess} colors={colors} />
+              <BookingPicker value={booking} onChange={pickBooking} storeId={isFullAccess ? storeId : null} requireStore={isFullAccess} colors={colors} />
             </Section>
           </FadeInUp>
           ) : null}
 
           <FadeInUp index={2}>
-            <Section icon="car-sport-outline" title="Kendaraan dan SPK" styles={styles} accentText={accentText}>
+            <Section icon="car-sport-outline" title="Kendaraan dan SPK" styles={styles} accentText={accentText} hint={vehicleLocked ? 'Kendaraan dibaca dari booking. Untuk mengoreksinya, ubah di booking.' : fromSpk ? 'Data dari SPK tidak bisa diubah di sini. Untuk mengoreksinya, ubah di SPK.' : undefined}>
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Merek kendaraan{vehicleRequired ? ' *' : ''}</Text>
-                <TextInput style={styles.input} placeholder="Mis. Toyota" placeholderTextColor={colors.textMuted} value={vehicleBrand} onChangeText={setVehicleBrand} />
+                <Text style={styles.fieldLabel}>Merek{vehicleRequired ? ' *' : ''}</Text>
+                <TextInput style={[styles.input, (vehicleLocked || carriedLocked(params.spkBrand)) && { opacity: 0.55 }]} editable={!vehicleLocked && !carriedLocked(params.spkBrand)} placeholder="Mis. Toyota" placeholderTextColor={colors.textMuted} value={vehicleBrand} onChangeText={setVehicleBrand} maxLength={80} />
               </View>
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Tipe kendaraan{vehicleRequired ? ' *' : ''}</Text>
-                <TextInput style={styles.input} placeholder="Mis. Avanza" placeholderTextColor={colors.textMuted} value={vehicleModel} onChangeText={setVehicleModel} />
+                <Text style={styles.fieldLabel}>Model{vehicleRequired ? ' *' : ''}</Text>
+                <TextInput style={[styles.input, (vehicleLocked || carriedLocked(params.spkModel)) && { opacity: 0.55 }]} editable={!vehicleLocked && !carriedLocked(params.spkModel)} placeholder="Mis. Avanza" placeholderTextColor={colors.textMuted} value={vehicleModel} onChangeText={setVehicleModel} maxLength={120} />
+              </View>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Varian</Text>
+                <TextInput style={[styles.input, (vehicleLocked || carriedLocked(params.spkVariant)) && { opacity: 0.55 }]} editable={!vehicleLocked && !carriedLocked(params.spkVariant)} placeholder="Mis. 1.5 G" placeholderTextColor={colors.textMuted} value={vehicleVariant} onChangeText={setVehicleVariant} maxLength={120} />
+              </View>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Tahun</Text>
+                <TextInput style={[styles.input, (vehicleLocked || carriedLocked(String(params.spkYear ?? ''))) && { opacity: 0.55 }]} editable={!vehicleLocked && !carriedLocked(String(params.spkYear ?? ''))} placeholder="Mis. 2022" placeholderTextColor={colors.textMuted} value={vehicleYear} onChangeText={setVehicleYear} keyboardType="number-pad" maxLength={4} />
               </View>
               <View style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>Plat nomor{vehicleRequired ? ' *' : ''}</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, (vehicleLocked || carriedLocked(params.spkPlate)) && { opacity: 0.55 }]}
+                  editable={!vehicleLocked && !carriedLocked(params.spkPlate)}
                   placeholder="Mis. B 1234 XYZ"
                   placeholderTextColor={colors.textMuted}
                   value={vehiclePlate}
@@ -267,17 +301,27 @@ export default function CreateMemoScreen() {
                 />
               </View>
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Nomor SPK</Text>
-                <SpkPicker
-                  number={spkNumber}
-                  onChangeNumber={changeSpkNumber}
-                  linked={spk}
-                  onPick={pickSpk}
-                  storeId={isFullAccess ? storeId : null}
-                  requireStore={isFullAccess}
-                  borderColor={isDark ? colors.border : '#e8e8ee'}
-                  colors={colors}
-                />
+                <Text style={styles.fieldLabel}>SPK</Text>
+                {fromSpk ? (
+                  // Dari Detail SPK: SPK tidak bisa diganti di sini.
+                  <TextInput
+                    style={[styles.input, { opacity: 0.55 }]}
+                    editable={false}
+                    value={`${spkNumber}${spk?.customer_name ? ` — ${spk.customer_name}` : ''}`}
+                  />
+                ) : (
+                  <SpkPicker
+                    number={spkNumber}
+                    onChangeNumber={changeSpkNumber}
+                    linked={spk}
+                    onPick={pickSpk}
+                    storeId={isFullAccess ? storeId : null}
+                    requireStore={isFullAccess}
+                    borderColor={isDark ? colors.border : '#e8e8ee'}
+                    pickOnly
+                    colors={colors}
+                  />
+                )}
               </View>
             </Section>
           </FadeInUp>
@@ -297,14 +341,12 @@ export default function CreateMemoScreen() {
 
           {error ? (
             <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={18} color={colors.danger} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
 
           <PressableScale style={[styles.submitBtn, submitting && styles.submitBtnOff]} onPress={handleSubmit} disabled={submitting} accessibilityRole="button">
-            <Text style={styles.submitText}>{submitting ? 'Mengirim...' : isFullAccess ? 'Buat Memo dan Tambah Barang' : 'Ajukan Pengambilan Barang'}</Text>
-            {!submitting ? <Ionicons name="arrow-forward" size={18} color="#ffffff" /> : null}
+            <Text style={styles.submitText}>{submitting ? 'Mengirim...' : isFullAccess ? 'Buat memo dan tambah barang' : 'Ajukan pengambilan barang'}</Text>
           </PressableScale>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -314,15 +356,18 @@ export default function CreateMemoScreen() {
 
 function createStyles(colors: typeof darkColors, insetsBottom: number, isDark: boolean) {
   const line = isDark ? colors.border : '#e8e8ee';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
+  const card = isDark ? colors.surface : '#ffffff';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     flex: { flex: 1 },
-    container: { flex: 1, backgroundColor: colors.bg },
+    container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceElevated },
+    roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.9, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
 
     form: { paddingHorizontal: 20, paddingTop: spacing.xs, gap: 14, paddingBottom: spacing.xxl + insetsBottom },
@@ -330,43 +375,39 @@ function createStyles(colors: typeof darkColors, insetsBottom: number, isDark: b
     section: {
       gap: 12,
       padding: 18,
-      borderRadius: 26,
-      borderWidth: 1,
-      borderColor: line,
-      backgroundColor: colors.surface,
-      ...shadow.sm,
+      borderRadius: 22,
+      backgroundColor: card,
+      ...hair,
     },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    sectionIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sectionTitle: { flex: 1, fontSize: 15, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    optionalTag: { fontSize: 11, fontWeight: '700', color: colors.textMuted, paddingHorizontal: 10, height: 24, lineHeight: 24, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceElevated },
+    sectionTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    optionalTag: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
     helperText: { fontSize: 12.5, color: colors.textMuted, lineHeight: 19 },
 
     fieldGroup: { gap: 6 },
-    fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+    fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSecondary },
     input: {
       minHeight: 50,
       paddingHorizontal: 16,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: line,
-      backgroundColor: colors.bg,
+      borderRadius: 16,
+      ...hair,
+      backgroundColor: screenBg,
       fontSize: fontSize.sm,
       color: colors.textPrimary,
     },
     textarea: { minHeight: 96, paddingTop: 14, textAlignVertical: 'top' },
 
     storeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    storeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.surfaceElevated },
-    storeChipActive: { backgroundColor: colors.accent },
-    storeChipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    storeChip: { flexDirection: 'row', alignItems: 'center', height: 40, paddingHorizontal: 16, borderRadius: 14, ...hair },
+    storeChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    storeChipText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
     storeChipTextActive: { color: '#ffffff' },
 
-    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 20, backgroundColor: colors.dangerBg },
-    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.danger, lineHeight: 20 },
+    errorBox: { padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.danger },
+    errorText: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.danger, lineHeight: 20 },
 
-    submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 27, backgroundColor: colors.accent, marginTop: spacing.xs },
+    submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18, backgroundColor: colors.accent, marginTop: spacing.xs },
     submitBtnOff: { opacity: 0.6 },
-    submitText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '800' },
+    submitText: { color: '#ffffff', fontSize: fontSize.base, fontWeight: '600' },
   });
 }

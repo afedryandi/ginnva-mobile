@@ -123,9 +123,7 @@ export default function StaffQuotationDetailScreen() {
           {quotation ? <Text style={styles.subtitle} numberOfLines={1}>{quotation.quotation_number}</Text> : null}
         </View>
         {quotation ? (
-          <View style={[styles.statusPill, { backgroundColor: statusTone(quotation.status).bg }]}>
-            <Text style={[styles.statusPillText, { color: statusTone(quotation.status).fg }]}>{STATUS_LABEL[quotation.status]}</Text>
-          </View>
+          <Text style={[styles.statusPillText, { color: statusTone(quotation.status).fg }]}>{STATUS_LABEL[quotation.status]}</Text>
         ) : null}
       </View>
 
@@ -134,7 +132,7 @@ export default function StaffQuotationDetailScreen() {
       ) : error || !quotation ? (
         <View style={styles.centerState}>
           <View style={styles.emptyIconWrap}>
-            <Ionicons name="cloud-offline-outline" size={34} color={colors.textMuted} />
+            <Ionicons name="cloud-offline-outline" size={28} color={colors.textMuted} />
           </View>
           <Text style={styles.emptyTitle}>Lead tidak bisa dibuka</Text>
           <Text style={styles.errorText}>{error ?? 'Data tidak ditemukan.'}</Text>
@@ -145,31 +143,26 @@ export default function StaffQuotationDetailScreen() {
           {/* Hero: siapa, kapan masuk, sudah direspons atau belum, dan dua tombol hubungi. */}
           <View style={styles.card}>
             <View style={styles.sourceBadge}>
-              <Ionicons name={quotation.source === 'customer' ? 'person-outline' : 'create-outline'} size={13} color={colors.textSecondary} />
               <Text style={styles.sourceBadgeText}>{quotation.source === 'customer' ? 'Dari pelanggan' : 'Input staff'}</Text>
             </View>
             <Text style={styles.customerName}>{quotation.customer_name}</Text>
             <Text style={styles.submittedAt}>Masuk {formatDate(quotation.created_at)}</Text>
 
             {quotation.contacted_at ? (
-              <View style={[styles.slaChip, { backgroundColor: colors.successBg }]}>
-                <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+              <View style={[styles.slaChip, { borderColor: colors.success }]}>
                 <Text style={[styles.slaText, { color: colors.success }]}>Direspons {formatDate(quotation.contacted_at)}</Text>
               </View>
             ) : overdue ? (
-              <View style={[styles.slaChip, { backgroundColor: colors.dangerBg }]}>
-                <Ionicons name="alert-circle" size={15} color={colors.danger} />
+              <View style={[styles.slaChip, { borderColor: colors.danger }]}>
                 <Text style={[styles.slaText, { color: colors.danger }]}>Belum direspons, sudah lebih dari 24 jam</Text>
               </View>
             ) : null}
 
             <View style={styles.contactRow}>
               <PressableScale style={styles.contactButton} onPress={handleCall} accessibilityRole="button" accessibilityLabel="Telepon pelanggan">
-                <Ionicons name="call" size={18} color="#ffffff" />
                 <Text style={styles.contactButtonText}>Telepon</Text>
               </PressableScale>
               <PressableScale style={[styles.contactButton, styles.contactButtonWa]} onPress={handleWhatsApp} accessibilityRole="button" accessibilityLabel="Hubungi lewat WhatsApp">
-                <Ionicons name="logo-whatsapp" size={19} color="#ffffff" />
                 <Text style={styles.contactButtonText}>WhatsApp</Text>
               </PressableScale>
             </View>
@@ -226,9 +219,6 @@ export default function StaffQuotationDetailScreen() {
             ) : (
               quotation.items.map((item, index) => (
                 <View key={item.id} style={[styles.itemRow, index > 0 && styles.itemRowDivider]}>
-                  <View style={styles.itemIcon}>
-                    <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
-                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{item.film_product?.name ?? 'Produk tidak diketahui'}</Text>
                     {item.notes ? <Text style={styles.itemNotes}>{item.notes}</Text> : null}
@@ -264,9 +254,6 @@ function InfoRow({ icon, label, value, styles, colors, last }: {
 }) {
   return (
     <View style={[styles.infoRow, !last && styles.infoRowDivider]}>
-      <View style={styles.infoIcon}>
-        <Ionicons name={icon} size={17} color={colors.textSecondary} />
-      </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.infoLabel}>{label}</Text>
         <Text style={styles.infoValue}>{value}</Text>
@@ -276,67 +263,60 @@ function InfoRow({ icon, label, value, styles, colors, last }: {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    statusPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
-    statusPillText: { fontSize: 12.5, fontWeight: '800' },
+    statusPillText: { fontSize: 13, fontWeight: '600' },
 
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
     errorText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 21 },
 
     scrollContent: { paddingHorizontal: 20, paddingBottom: spacing.xxl },
-    card: { padding: 18, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    sectionLabel: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm, marginLeft: 4 },
+    card: { padding: 18, borderRadius: 22, backgroundColor: card, ...hair },
+    sectionLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm, marginLeft: 4 },
     hint: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, marginTop: spacing.sm, marginLeft: 4 },
 
-    sourceBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: chip, marginBottom: spacing.sm },
-    sourceBadgeText: { fontSize: 11.5, fontWeight: '700', color: colors.textSecondary },
-    customerName: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    sourceBadge: { alignSelf: 'flex-start', marginBottom: spacing.xs },
+    sourceBadgeText: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+    customerName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     submittedAt: { fontSize: 13, fontWeight: '500', color: colors.textMuted, marginTop: 4 },
-    slaChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, marginTop: spacing.md },
-    slaText: { fontSize: 12.5, fontWeight: '700' },
+    slaChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, marginTop: spacing.md },
+    slaText: { fontSize: 12.5, fontWeight: '600' },
     contactRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
     contactButton: {
-      flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 16, elevation: 3,
+      flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 16, backgroundColor: colors.accent,
     },
-    contactButtonWa: { backgroundColor: '#25a244', shadowColor: '#25a244' },
+    contactButtonWa: { backgroundColor: '#25a244' },
     contactButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: '#ffffff' },
 
-    segment: { flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: chip },
-    segmentItem: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-    segmentItemActive: { backgroundColor: card, ...shadow },
-    segmentText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
-    segmentTextActive: { color: colors.textPrimary },
+    segment: { flexDirection: 'row', gap: spacing.sm },
+    segmentItem: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    segmentItemActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    segmentText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+    segmentTextActive: { color: '#ffffff' },
 
     infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2, paddingVertical: 12 },
-    infoRowDivider: { borderBottomWidth: 1, borderBottomColor: line },
-    infoIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    infoRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     infoLabel: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
-    infoValue: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary, marginTop: 1 },
+    infoValue: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary, marginTop: 1 },
 
     itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2, paddingVertical: 10 },
-    itemRowDivider: { borderTopWidth: 1, borderTopColor: line },
-    itemIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    itemName: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
+    itemRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    itemName: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     itemNotes: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-    itemQty: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+    itemQty: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary, fontVariant: ['tabular-nums'] },
     emptyItemsText: { fontSize: fontSize.sm, color: colors.textMuted },
     messageText: { fontSize: fontSize.sm, color: colors.textPrimary, lineHeight: 22 },
   });

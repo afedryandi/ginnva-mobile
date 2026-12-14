@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import '@/lib/web-alert'; // pop-up konfirmasi (Alert.alert) di versi web
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/lib/auth-context';
 import { StaffAuthProvider, useStaffAuth } from '@/lib/staff-auth-context';
@@ -9,6 +10,7 @@ import { FontsProvider } from '@/lib/fonts';
 import { setupNotifications } from '@/lib/notifications';
 import { checkInstallReferrerOnce } from '@/lib/referral-attribution';
 import UpgradeRequiredModal from '@/components/UpgradeRequiredModal';
+import UpdateAvailablePrompt from '@/components/UpdateAvailablePrompt';
 
 /**
  * Pulihkan sesi karyawan saat aplikasi dibuka ulang (2026-11-10): token tersimpan di SecureStore dan berlaku 30 hari,
@@ -60,6 +62,7 @@ export default function RootLayout() {
       <StaffAuthProvider>
         <StatusBar style="dark" />
         <UpgradeRequiredModal />
+        <UpdateAvailablePrompt />
         <StaffSessionRestorer />
         <Stack
           screenOptions={{
@@ -82,6 +85,7 @@ export default function RootLayout() {
           <Stack.Screen name="warranty/check" />
           <Stack.Screen name="booking/index" />
           <Stack.Screen name="booking/[id]/chat" />
+          <Stack.Screen name="booking/[id]/spk" />
           <Stack.Screen name="assistant/ai" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="quotation/index" />
           <Stack.Screen name="partnership/index" />

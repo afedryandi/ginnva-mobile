@@ -23,6 +23,8 @@ interface StaffUser {
   has_spk_access?: boolean;
   // Membuat SPK baru hanya leader installer dan atasannya. Opsional: sesi lama belum memilikinya.
   can_create_spk?: boolean;
+  // Tombol Buat Booking (walk-in atau WhatsApp): staf toko dengan menu Booking; installer dan partner tidak. Opsional: sesi lama belum memilikinya.
+  can_create_booking?: boolean;
   // Opsional: sesi lama (sebelum flag ada) belum memilikinya.
   can_decide_booking_requests?: boolean;
   has_quotation_access: boolean;

@@ -161,15 +161,8 @@ export default function MaterialHistoryScreen() {
     return `${sign}${row.quantity.toLocaleString('id-ID')} ${row.material?.unit ?? ''}`.trim();
   };
 
-  const neutralBg = isDark ? colors.surfaceElevated : '#efeff4';
   const tone = (t: HistoryRow['type']) =>
-    t === 'in'
-      ? { fg: colors.success, bg: colors.successBg, icon: 'arrow-down' as const }
-      : t === 'out'
-        ? { fg: colors.danger, bg: colors.dangerBg, icon: 'arrow-up' as const }
-        : t === 'correction'
-          ? { fg: colors.textSecondary, bg: neutralBg, icon: 'arrow-undo' as const }
-          : { fg: colors.warning, bg: colors.warningBg, icon: 'swap-vertical' as const };
+    t === 'in' ? { fg: colors.success } : t === 'out' ? { fg: colors.danger } : t === 'correction' ? { fg: colors.textSecondary } : { fg: colors.warning };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
@@ -192,22 +185,12 @@ export default function MaterialHistoryScreen() {
         {summary ? (
           <FadeInUp style={styles.summaryRow}>
             <View style={styles.summaryTile}>
-              <View style={[styles.summaryIcon, { backgroundColor: colors.dangerBg }]}>
-                <Ionicons name="arrow-up" size={16} color={colors.danger} />
-              </View>
-              <View>
-                <Text style={styles.summaryValue}>{summary.period?.out ?? summary.out_today}</Text>
-                <Text style={styles.summaryLabel}>Keluar {summary.period ? PERIOD_SUFFIX[period] : 'hari ini'}</Text>
-              </View>
+              <Text style={styles.summaryValue}>{summary.period?.out ?? summary.out_today}</Text>
+              <Text style={styles.summaryLabel}>Keluar {summary.period ? PERIOD_SUFFIX[period] : 'hari ini'}</Text>
             </View>
             <View style={styles.summaryTile}>
-              <View style={[styles.summaryIcon, { backgroundColor: colors.successBg }]}>
-                <Ionicons name="arrow-down" size={16} color={colors.success} />
-              </View>
-              <View>
-                <Text style={styles.summaryValue}>{summary.period?.in ?? summary.in_today}</Text>
-                <Text style={styles.summaryLabel}>Masuk {summary.period ? PERIOD_SUFFIX[period] : 'hari ini'}</Text>
-              </View>
+              <Text style={styles.summaryValue}>{summary.period?.in ?? summary.in_today}</Text>
+              <Text style={styles.summaryLabel}>Masuk {summary.period ? PERIOD_SUFFIX[period] : 'hari ini'}</Text>
             </View>
           </FadeInUp>
         ) : null}
@@ -243,7 +226,6 @@ export default function MaterialHistoryScreen() {
 
         <View style={styles.periodRow}>
           <Pressable style={styles.periodChip} onPress={() => setPeriodOpen(true)} accessibilityRole="button" accessibilityLabel="Ubah periode">
-            <Ionicons name="calendar-outline" size={15} color={colors.textSecondary} />
             <Text style={styles.periodChipText}>{PERIODS.find((p) => p.key === period)?.label}</Text>
             <Ionicons name="chevron-down" size={15} color={colors.textMuted} />
           </Pressable>
@@ -285,7 +267,7 @@ export default function MaterialHistoryScreen() {
         ) : error ? (
           <View style={styles.centerState}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+              <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
             </View>
             <Text style={styles.centerStateText}>{error}</Text>
           </View>
@@ -300,7 +282,7 @@ export default function MaterialHistoryScreen() {
             ListEmptyComponent={
               <View style={styles.centerState}>
                 <View style={styles.emptyIconWrap}>
-                  <Ionicons name="swap-vertical-outline" size={34} color={colors.textMuted} />
+                  <Ionicons name="swap-vertical-outline" size={28} color={colors.textMuted} />
                 </View>
                 <Text style={styles.emptyTitle}>Belum ada pergerakan</Text>
                 <Text style={styles.centerStateText}>Tidak ada pergerakan yang cocok dengan filter ini.</Text>
@@ -324,15 +306,13 @@ export default function MaterialHistoryScreen() {
                     onPress={() => item.material && router.push({ pathname: '/staff/materials/[id]', params: { id: String(item.material.id) } } as never)}
                     accessibilityRole="button"
                   >
-                    <View style={[styles.rowIcon, { backgroundColor: t.bg }]}>
-                      <Ionicons name={t.icon} size={20} color={t.fg} />
-                    </View>
                     <View style={{ flex: 1, gap: 3 }}>
                       <Text style={[styles.rowTitle, item.reversed && styles.struck]} numberOfLines={2}>
                         {item.material ? item.material.name : '(bahan sudah dihapus)'}
                       </Text>
                       <Text style={styles.rowMeta} numberOfLines={1}>
-                        {[label(item.type), item.store?.name, item.user?.name].filter(Boolean).join(' · ')}
+                        <Text style={[styles.rowType, { color: t.fg }]}>{label(item.type)}</Text>
+                        {'  ' + [item.store?.name, item.user?.name].filter(Boolean).join(' · ')}
                       </Text>
                       {item.unit_cost !== null ? (
                         <Text style={styles.rowNote}>Rp {item.unit_cost.toLocaleString('id-ID')} / {item.material?.unit ?? 'satuan'}</Text>
@@ -340,9 +320,7 @@ export default function MaterialHistoryScreen() {
                       {item.source ? <Text style={styles.rowSource}>{item.source}</Text> : null}
                       {item.note ? <Text style={styles.rowNote} numberOfLines={2}>{item.note}</Text> : null}
                       {item.reversed ? (
-                        <View style={styles.reversedPill}>
-                          <Text style={styles.reversedNote}>Dibatalkan{item.reversed_reason ? `: ${item.reversed_reason}` : ''}</Text>
-                        </View>
+                        <Text style={styles.reversedNote}>Dibatalkan{item.reversed_reason ? `: ${item.reversed_reason}` : ''}</Text>
                       ) : null}
                       <Text style={styles.rowDate}>{formatDateTime(item.created_at)}</Text>
                     </View>
@@ -363,79 +341,74 @@ export default function MaterialHistoryScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 30, fontWeight: '800', letterSpacing: -1, color: colors.textPrimary },
+    title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
 
     summaryRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: 20, marginBottom: spacing.md },
-    summaryTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    summaryIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-    summaryValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, lineHeight: 24, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    summaryLabel: { fontSize: 11.5, fontWeight: '600', color: colors.textMuted },
+    summaryTile: { flex: 1, gap: 2, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22, backgroundColor: card, ...hair },
+    summaryValue: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, lineHeight: 28, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    summaryLabel: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
 
     searchWrap: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: 20, paddingHorizontal: 16, height: 52,
-      borderRadius: 26, borderWidth: 1, borderColor: line, backgroundColor: card, ...shadow,
+      borderRadius: 16, backgroundColor: card, ...hair,
     },
     searchInput: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary },
 
-    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.sm, borderBottomWidth: 1, borderBottomColor: line },
+    tabs: { flexDirection: 'row', marginHorizontal: 20, marginTop: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     tab: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 8 },
-    tabText: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+    tabText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
     tabTextActive: { color: colors.textPrimary },
     tabBar: { height: 3, width: '60%', borderRadius: 2, backgroundColor: 'transparent' },
     tabBarActive: { backgroundColor: colors.accent },
 
     periodRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: spacing.sm + 2 },
-    periodChip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: chip },
-    periodChipText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+    periodChip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, paddingHorizontal: 14, borderRadius: 14, backgroundColor: card, ...hair },
+    periodChipText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
 
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     backdropFill: { flex: 1 },
-    sheet: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28, gap: spacing.md, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: isDark ? colors.bg : '#ffffff' },
+    sheet: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28, gap: spacing.md, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: isDark ? colors.bg : '#ffffff' },
     sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: line },
-    sheetTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6, color: colors.textPrimary },
+    sheetTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     optionList: { gap: 8 },
-    option: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: line, backgroundColor: card },
-    optionSelected: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-    optionText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    option: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: card, ...hair },
+    optionSelected: { borderColor: colors.accent },
+    optionText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.textPrimary },
     radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
     radioOn: { borderColor: colors.accent },
     radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
 
     centerState: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.xxl },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xxl, flexGrow: 1 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, padding: 16, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, ...shadow },
-    rowIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    rowTitle: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, padding: 18, marginBottom: spacing.sm + 2, backgroundColor: card, borderRadius: 22, ...hair },
+    rowType: { fontWeight: '600' },
+    rowTitle: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     struck: { textDecorationLine: 'line-through' },
     rowMeta: { fontSize: 12.5, fontWeight: '500', color: colors.textSecondary },
-    rowSource: { fontSize: 12.5, fontWeight: '700', color: accentText },
+    rowSource: { fontSize: 12.5, fontWeight: '600', color: accentText },
     rowNote: { fontSize: 12.5, color: colors.textMuted, lineHeight: 18 },
-    reversedPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.dangerBg, marginTop: 2 },
-    reversedNote: { fontSize: 12, color: colors.danger, fontWeight: '700' },
+    reversedNote: { fontSize: 12.5, color: colors.danger, fontWeight: '600', marginTop: 2 },
     rowDate: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     qtyCol: { alignItems: 'flex-end', maxWidth: 110 },
-    qtyValue: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.3, fontVariant: ['tabular-nums'], textAlign: 'right' },
-    loadMore: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip, marginTop: spacing.xs },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    qtyValue: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.3, fontVariant: ['tabular-nums'], textAlign: 'right' },
+    loadMore: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: card, ...hair, marginTop: spacing.xs },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
   });
 }

@@ -14,6 +14,7 @@ import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { parseDate } from '@/lib/dates';
 import { staffApiFetch } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
+import { useStaffAuth } from '@/lib/staff-auth-context';
 
 interface StaffBooking {
   id: number;
@@ -137,6 +138,9 @@ function formatDateRange(startDate: string, endDate: string | null, durationDays
 export default function StaffBookingListScreen() {
   const hideNavOnScroll = useHideNavOnScroll();
   const { theme, colors } = useAppTheme();
+  const { staff } = useStaffAuth();
+  // Buat booking untuk pelanggan walk-in atau WhatsApp (2026-11-27): staf toko dengan menu Booking. Server tetap memeriksa.
+  const canCreateBooking = staff?.can_create_booking === true;
   const isDark = theme === 'dark';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -269,6 +273,11 @@ export default function StaffBookingListScreen() {
         <View style={styles.headerText}>
           <T style={styles.headerTitle} numberOfLines={1}>Booking</T>
         </View>
+        {canCreateBooking ? (
+          <PressableScale onPress={() => router.push('/staff/bookings/create' as never)} style={styles.addButton} accessibilityRole="button" accessibilityLabel="Buat booking baru">
+            <Ionicons name="add" size={26} color="#ffffff" />
+          </PressableScale>
+        ) : null}
       </View>
 
       <View style={styles.searchWrap}>
@@ -276,7 +285,7 @@ export default function StaffBookingListScreen() {
         <Ionicons name="search-outline" size={20} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Cari nomor booking, nama, atau telepon"
+          placeholder="Cari nomor, nama, atau telepon"
           placeholderTextColor={colors.textMuted}
           value={search}
           onChangeText={setSearch}
@@ -316,23 +325,20 @@ export default function StaffBookingListScreen() {
         <Pressable style={styles.sheetOverlay} onPress={() => setDateSheet(false)}>
           <Pressable style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]} onPress={() => undefined}>
             <View style={styles.sheetHandle} />
-            <T style={styles.sheetTitle}>Filter tanggal</T>
+            <T style={styles.sheetTitle}>Tanggal booking</T>
             {DATE_FILTERS.map((f) => {
               const active = dateFilter === f.key;
 
               return (
                 <Pressable
                   key={f.key}
-                  style={[styles.sheetRow, active && styles.sheetRowActive]}
+                  style={[styles.sheetRow, f.key !== 'all' && styles.sheetRowBorder]}
                   onPress={() => { setDateFilter(f.key); setDateSheet(false); }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
                 >
-                  <View style={[styles.sheetIcon, active && styles.sheetIconActive]}>
-                    <Ionicons name={DATE_FILTER_ICON[f.key]} size={20} color={active ? '#ffffff' : accentText} />
-                  </View>
-                  <T style={styles.sheetLabel}>{f.label}</T>
-                  {active ? <Ionicons name="checkmark-circle" size={22} color={colors.accent} /> : null}
+                  <T style={[styles.sheetLabel, active && styles.sheetLabelActive]}>{f.label}</T>
+                  <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
                 </Pressable>
               );
             })}
@@ -362,7 +368,7 @@ export default function StaffBookingListScreen() {
               </T>
               {error && (
                 <Pressable style={styles.retryBtn} onPress={() => fetchBookings()} accessibilityRole="button">
-                  <T style={styles.retryText}>Coba Lagi</T>
+                  <T style={styles.retryText}>Coba lagi</T>
                 </Pressable>
               )}
             </View>
@@ -373,7 +379,7 @@ export default function StaffBookingListScreen() {
         renderItem={({ item, index }) => {
           const statusMeta = STATUS_META[item.status];
           const tone = colors[statusMeta.color];
-          const customer = item.customer?.name || item.customer_name || 'Customer';
+          const customer = item.customer?.name || item.customer_name || 'Pelanggan';
           const vehicle = [item.vehicle_brand, item.vehicle_model].filter(Boolean).join(' ');
           const rel = relativeDay(item.preferred_date);
           const hasAlert = (item.unread_count ?? 0) > 0 || item.pending_reschedule_request || item.pending_cancellation_request || isOverSla(item);
@@ -389,7 +395,7 @@ export default function StaffBookingListScreen() {
                     {item.vehicle_plate ? [customer, vehicle].filter(Boolean).join(' · ') : vehicle || item.booking_number}
                   </T>
                 </View>
-                <View style={[styles.statusPill, { backgroundColor: colors[statusMeta.bg] }]}>
+                <View style={styles.statusPill}>
                   <View style={[styles.statusDot, { backgroundColor: tone }]} />
                   <T style={[styles.statusPillText, { color: tone }]}>{statusMeta.label}</T>
                 </View>
@@ -411,7 +417,7 @@ export default function StaffBookingListScreen() {
                   <View style={styles.metaRow}>
                     <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
                     <T style={styles.metaText} numberOfLines={2}>
-                      Dibatalkan{item.cancelled_by_type === 'customer' ? ' customer' : item.cancelled_by_type === 'staff' ? ' staff' : ''}
+                      Dibatalkan{item.cancelled_by_type === 'customer' ? ' pelanggan' : item.cancelled_by_type === 'staff' ? ' staff' : ''}
                       {item.cancel_reason ? `: ${item.cancel_reason}` : ''}
                     </T>
                   </View>
@@ -421,26 +427,26 @@ export default function StaffBookingListScreen() {
               {hasAlert ? (
                 <View style={styles.pillRow}>
                   {isOverSla(item) && (
-                    <View style={[styles.infoPill, { backgroundColor: colors.dangerBg }]}>
-                      <Ionicons name="alarm-outline" size={13} color={colors.danger} />
+                    <View style={styles.infoPill}>
+                      <View style={[styles.infoDot, { backgroundColor: colors.danger }]} />
                       <T style={[styles.infoPillText, { color: colors.danger }]}>Lewat SLA</T>
                     </View>
                   )}
                   {(item.unread_count ?? 0) > 0 && (
-                    <View style={[styles.infoPill, { backgroundColor: colors.accentSoft }]}>
-                      <Ionicons name="chatbubble-outline" size={13} color={accentText} />
+                    <View style={styles.infoPill}>
+                      <View style={[styles.infoDot, { backgroundColor: accentText }]} />
                       <T style={[styles.infoPillText, { color: accentText }]}>{item.unread_count} pesan baru</T>
                     </View>
                   )}
                   {item.pending_reschedule_request && (
-                    <View style={[styles.infoPill, { backgroundColor: colors.warningBg }]}>
-                      <Ionicons name="swap-horizontal" size={13} color={colors.warning} />
+                    <View style={styles.infoPill}>
+                      <View style={[styles.infoDot, { backgroundColor: colors.warning }]} />
                       <T style={[styles.infoPillText, { color: colors.warning }]}>Jadwal ulang diajukan</T>
                     </View>
                   )}
                   {item.pending_cancellation_request && (
-                    <View style={[styles.infoPill, { backgroundColor: colors.dangerBg }]}>
-                      <Ionicons name="close-circle-outline" size={13} color={colors.danger} />
+                    <View style={styles.infoPill}>
+                      <View style={[styles.infoDot, { backgroundColor: colors.danger }]} />
                       <T style={[styles.infoPillText, { color: colors.danger }]}>Pembatalan diajukan</T>
                     </View>
                   )}
@@ -467,14 +473,12 @@ export default function StaffBookingListScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda, Absensi, Izin & Cuti, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const border = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
@@ -482,61 +486,62 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     headerText: { flex: 1, gap: 2 },
-    headerTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.9, color: colors.textPrimary },
+    headerTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
+    addButton: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
 
     searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20 },
-    filterButton: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    filterButton: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...border },
     filterButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-    searchRow: {
-      flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 50,
-      borderRadius: radius.pill, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow,
-    },
+    searchRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 50, borderRadius: 16, backgroundColor: card, ...border },
     searchInput: { flex: 1, paddingVertical: spacing.sm, color: colors.textPrimary, fontSize: fontSize.sm + 1 },
 
     chipRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
-    chip: { minHeight: 38, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: card, borderWidth: 1, borderColor: line, alignItems: 'center', justifyContent: 'center' },
+    chip: { minHeight: 38, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: 'transparent', ...border, alignItems: 'center', justifyContent: 'center' },
     chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-    chipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    chipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     chipTextActive: { color: '#ffffff' },
 
-    dateChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    dateChipText: { fontSize: 13, fontWeight: '800', color: accentText },
+    dateChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accentSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.accent },
+    dateChipText: { fontSize: 13, fontWeight: '600', color: accentText },
 
     sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    sheet: { gap: 6, paddingHorizontal: 20, paddingTop: 12, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: isDark ? colors.bg : '#ffffff' },
+    sheet: { gap: 0, paddingHorizontal: 24, paddingTop: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: isDark ? colors.bg : '#ffffff' },
     sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 12, backgroundColor: colors.borderStrong },
-    sheetTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginBottom: 6, color: colors.textPrimary },
-    sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20 },
-    sheetRowActive: { backgroundColor: colors.accentSoft },
-    sheetIcon: { width: 40, height: 40, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sheetIconActive: { backgroundColor: colors.accent },
-    sheetLabel: { flex: 1, fontSize: fontSize.base, fontWeight: '700', color: colors.textPrimary },
+    sheetTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 8, color: colors.textPrimary },
+    sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
+    sheetRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    sheetLabel: { flex: 1, fontSize: fontSize.base, fontWeight: '500', color: colors.textPrimary },
+    sheetLabelActive: { fontWeight: '700' },
+    radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    radioActive: { borderColor: colors.accent },
+    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.accent },
 
     listContent: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: NAV_CLEARANCE, gap: 12 },
 
     // Kartu booking
-    card: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    card: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, ...border },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
     cardTitleWrap: { flex: 1, gap: 2 },
-    cardTitle: { fontSize: fontSize.lg, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+    cardTitle: { fontSize: fontSize.lg, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     cardSub: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusPillText: { fontSize: 12, fontWeight: '800' },
-    infoPanel: { gap: 8, padding: 14, borderRadius: 18, backgroundColor: chip },
+    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusPillText: { fontSize: 13, fontWeight: '600' },
+    infoPanel: { gap: 8, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    metaText: { flex: 1, fontSize: 13, fontWeight: '500', lineHeight: 19, color: colors.textSecondary },
-    metaStrong: { flex: 0, fontWeight: '800', color: colors.textPrimary },
-    pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    infoPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill },
-    infoPillText: { fontSize: 12, fontWeight: '800' },
+    metaText: { flex: 1, fontSize: 13.5, fontWeight: '500', lineHeight: 19, color: colors.textSecondary },
+    metaStrong: { flex: 0, fontWeight: '700', color: colors.textPrimary },
+    pillRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
+    infoPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    infoDot: { width: 7, height: 7, borderRadius: 4 },
+    infoPillText: { fontSize: 12.5, fontWeight: '600' },
     cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     footerText: { flex: 1, fontSize: 12, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
     emptyState: { alignItems: 'center', paddingTop: 56, gap: 10, paddingHorizontal: spacing.xl },
-    emptyIcon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
     emptyText: { fontSize: fontSize.sm + 1, fontWeight: '500', lineHeight: 22, color: colors.textMuted, textAlign: 'center' },
-    retryBtn: { marginTop: spacing.xs, paddingHorizontal: spacing.lg, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: radius.pill },
+    retryBtn: { marginTop: spacing.xs, paddingHorizontal: spacing.lg, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 16 },
     retryText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.sm },
   });
 }

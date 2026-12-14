@@ -26,9 +26,19 @@ export interface CustomerVehicle {
   year: number | null;
   color: string | null;
   size_category: VehicleSize | null;
+  // Jenis tenaga (bensin, listrik, hybrid); kosong pada kendaraan lama.
+  vehicle_power?: VehiclePower | null;
   vin: string | null;
   is_default: boolean;
 }
+
+export type VehiclePower = 'bensin' | 'listrik' | 'hybrid';
+
+export const VEHICLE_POWERS: { value: VehiclePower; label: string }[] = [
+  { value: 'bensin', label: 'Bensin' },
+  { value: 'listrik', label: 'Listrik' },
+  { value: 'hybrid', label: 'Hybrid' },
+];
 
 export interface CatalogVehicle {
   id: number;
@@ -52,6 +62,7 @@ export interface VehicleInput {
   year?: number | null;
   color?: string | null;
   size_category?: VehicleSize | null;
+  vehicle_power?: VehiclePower | null;
   is_default?: boolean;
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Toggle } from '@/components/ui/Toggle';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -7,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,7 +26,9 @@ import {
   normalizePlateInput,
   saveVehicle,
   VehicleCatalog,
+  VehiclePower,
   VehicleSize,
+  VEHICLE_POWERS,
 } from '@/lib/vehicles';
 
 interface Props {
@@ -59,6 +61,7 @@ export default function VehicleFormModal({ visible, vehicle, catalog, onClose, o
   const [manualBrand, setManualBrand] = useState('');
   const [manualModel, setManualModel] = useState('');
   const [size, setSize] = useState<VehicleSize | null>(null);
+  const [power, setPower] = useState<VehiclePower | null>(null);
   const [plate, setPlate] = useState('');
   const [plateFocused, setPlateFocused] = useState(false);
   const [color, setColor] = useState('');
@@ -86,6 +89,7 @@ export default function VehicleFormModal({ visible, vehicle, catalog, onClose, o
       setManualBrand(fromCatalog ? '' : vehicle.brand);
       setManualModel(fromCatalog ? '' : [vehicle.model, vehicle.variant].filter(Boolean).join(' '));
       setSize(vehicle.size_category);
+      setPower(vehicle.vehicle_power ?? null);
       setPlate(vehicle.plate);
       setColor(vehicle.color ?? '');
       setYear(vehicle.year ? String(vehicle.year) : '');
@@ -97,6 +101,7 @@ export default function VehicleFormModal({ visible, vehicle, catalog, onClose, o
       setManualBrand('');
       setManualModel('');
       setSize(null);
+      setPower(null);
       setPlate('');
       setColor('');
       setYear('');
@@ -128,6 +133,7 @@ export default function VehicleFormModal({ visible, vehicle, catalog, onClose, o
         plate: plate.trim(),
         color: color.trim() || null,
         year: yearNumber && Number.isFinite(yearNumber) ? yearNumber : null,
+        vehicle_power: power,
         is_default: makeDefault,
       };
 
@@ -264,16 +270,35 @@ export default function VehicleFormModal({ visible, vehicle, catalog, onClose, o
               </View>
             </View>
 
+            <View style={styles.gap}>
+              <Text style={styles.powerLabel}>Jenis</Text>
+              <View style={styles.powerRow}>
+                {VEHICLE_POWERS.map((p) => {
+                  const active = power === p.value;
+
+                  return (
+                    <Pressable
+                      key={p.value}
+                      style={[styles.powerPill, active && styles.powerPillActive]}
+                      onPress={() => setPower((prev) => (prev === p.value ? null : p.value))}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.powerText, active && styles.powerTextActive]}>{p.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
             <View style={[styles.gap, styles.defaultRow]}>
               <View style={styles.defaultIcon}>
                 <Ionicons name="star-outline" size={18} color={colors.accent} />
               </View>
               <Text style={styles.defaultText}>Jadikan kendaraan utama</Text>
-              <Switch
+              <Toggle
                 value={makeDefault}
                 onValueChange={setMakeDefault}
-                trackColor={{ false: colors.borderStrong, true: colors.accent }}
-                thumbColor="#ffffff"
                 accessibilityLabel="Jadikan kendaraan utama"
               />
             </View>
@@ -359,6 +384,13 @@ function createStyles(colors: typeof darkColors) {
     plateInput: { height: 60, textAlign: 'center', fontSize: 26, fontWeight: '800', letterSpacing: 4, color: colors.textPrimary, padding: 0 },
 
     twoCols: { flexDirection: 'row', gap: 12 },
+
+    powerLabel: { fontSize: 13, fontWeight: '700', color: colors.textSecondary, marginBottom: 8 },
+    powerRow: { flexDirection: 'row', gap: 8 },
+    powerPill: { flex: 1, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceElevated },
+    powerPillActive: { backgroundColor: colors.accent },
+    powerText: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    powerTextActive: { color: '#ffffff' },
 
     defaultRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: colors.surfaceElevated },
     defaultIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },

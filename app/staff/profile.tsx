@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Pressable, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, Alert, Switch, TextProps } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { View, Pressable, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, Alert, TextProps } from 'react-native';
 import { Image } from 'expo-image';
 import { AppText } from '@/components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -125,10 +126,10 @@ export default function StaffProfileScreen() {
   );
 
   const Section = ({ id, icon, title, summary, children }: { id: SectionKey; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; summary?: string; children: React.ReactNode }) => (
-    <View style={styles.sectionCard}>
+    <View style={id !== 'employment' ? styles.sectionDivider : undefined}>
       <Pressable style={styles.sectionHead} onPress={() => toggleSection(id)} accessibilityRole="button" accessibilityState={{ expanded: openSections[id] }}>
         <View style={styles.menuIconWrap}>
-          <Ionicons name={icon} size={18} color={colors.accent} />
+          <Ionicons name={icon} size={20} color={colors.textSecondary} />
         </View>
         <View style={styles.sectionHeadText}>
           <T style={styles.sectionHeadTitle}>{title}</T>
@@ -243,22 +244,22 @@ export default function StaffProfileScreen() {
 
               <View style={styles.statRow}>
                 <Pressable style={styles.statTile} onPress={() => router.push('/staff/attendance/leave' as never)} accessibilityRole="button" accessibilityLabel="Sisa cuti, buka pengajuan izin dan cuti">
-                  <T style={[styles.statValue, { color: colors.accent }]}>{profile.leave.annual_remaining}</T>
+                  <T style={styles.statValue}>{profile.leave.annual_remaining}</T>
                   <T style={styles.statLabel}>Sisa cuti {profile.leave.year}</T>
                 </Pressable>
-                <View style={styles.statTile}>
+                <View style={[styles.statTile, styles.statDivider]}>
                   <T style={styles.statValueSmall} numberOfLines={2}>{profile.employment.tenure_label || '—'}</T>
                   <T style={styles.statLabel}>Masa kerja</T>
                 </View>
                 {profile.employment.contract_end_date ? (
-                  <View style={styles.statTile}>
+                  <View style={[styles.statTile, styles.statDivider]}>
                     <T style={[styles.statValue, contractWarning && { color: daysLeft !== null && daysLeft < 0 ? colors.danger : colors.warning }]}>
                       {daysLeft !== null ? (daysLeft >= 0 ? daysLeft : '0') : '—'}
                     </T>
                     <T style={styles.statLabel}>Hari sisa kontrak</T>
                   </View>
                 ) : (
-                  <View style={styles.statTile}>
+                  <View style={[styles.statTile, styles.statDivider]}>
                     <T style={styles.statValueSmall} numberOfLines={2}>{profile.employment.type || '—'}</T>
                     <T style={styles.statLabel}>Status</T>
                   </View>
@@ -275,7 +276,7 @@ export default function StaffProfileScreen() {
                     accessibilityRole="button"
                   >
                     <View style={styles.menuIconWrap}>
-                      <Ionicons name={item.icon} size={18} color={colors.accent} />
+                      <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
                     </View>
                     <T style={styles.menuLabel}>{item.label}</T>
                     {item.badge > 0 ? (
@@ -289,6 +290,7 @@ export default function StaffProfileScreen() {
               </View>
 
               <T style={styles.groupTitle}>Data saya</T>
+              <View style={styles.listCard}>
               <Section
                 id="employment"
                 icon="briefcase-outline"
@@ -362,7 +364,7 @@ export default function StaffProfileScreen() {
                 ) : (
                   profile.documents.map((d) => (
                     <View key={d.id} style={styles.docRow}>
-                      <Ionicons name="document-text-outline" size={18} color={colors.accent} />
+                      <Ionicons name="document-text-outline" size={20} color={colors.textSecondary} />
                       <View style={styles.docText}>
                         <T style={styles.docType}>{d.type_label}</T>
                         {d.filename ? <T style={styles.docName} numberOfLines={1}>{d.filename}</T> : null}
@@ -372,6 +374,7 @@ export default function StaffProfileScreen() {
                   ))
                 )}
               </Section>
+              </View>
             </>
           ) : (
             // Menu Saya tetap tampil walau data profil gagal dimuat, supaya Panduan tetap bisa dibuka.
@@ -381,7 +384,7 @@ export default function StaffProfileScreen() {
                 {menuItems.map((item, index) => (
                   <Pressable key={item.key} style={[styles.menuRow, index > 0 && styles.menuRowBorder]} onPress={() => router.push(item.href as never)} accessibilityRole="button">
                     <View style={styles.menuIconWrap}>
-                      <Ionicons name={item.icon} size={18} color={colors.accent} />
+                      <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
                     </View>
                     <T style={styles.menuLabel}>{item.label}</T>
                     <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
@@ -395,7 +398,7 @@ export default function StaffProfileScreen() {
           <View style={styles.listCard}>
             <Pressable style={styles.menuRow} onPress={() => router.push('/staff/change-password' as never)} accessibilityRole="button">
               <View style={styles.menuIconWrap}>
-                <Ionicons name="key-outline" size={18} color={colors.accent} />
+                <Ionicons name="key-outline" size={20} color={colors.textSecondary} />
               </View>
               <T style={styles.menuLabel}>Ganti password</T>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
@@ -403,14 +406,12 @@ export default function StaffProfileScreen() {
             {/* Tombol mode tampilan dipindah dari header Beranda ke sini (2026-11-13) supaya header Beranda lebih bersih. */}
             <View style={[styles.menuRow, styles.menuRowBorder]}>
               <View style={styles.menuIconWrap}>
-                <Ionicons name={theme === 'dark' ? 'moon-outline' : 'sunny-outline'} size={18} color={colors.accent} />
+                <Ionicons name={theme === 'dark' ? 'moon-outline' : 'sunny-outline'} size={20} color={colors.textSecondary} />
               </View>
               <T style={styles.menuLabel}>Mode gelap</T>
-              <Switch
+              <Toggle
                 value={theme === 'dark'}
                 onValueChange={toggleTheme}
-                trackColor={{ false: isDark ? colors.border : '#d9d9e0', true: colors.accent }}
-                thumbColor="#ffffff"
                 accessibilityLabel="Mode gelap"
               />
             </View>
@@ -438,77 +439,74 @@ export default function StaffProfileScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih berlekuk besar di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     header: { paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    headerTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.9, color: colors.textPrimary },
+    headerTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     content: { paddingHorizontal: 20, paddingBottom: NAV_CLEARANCE, gap: 12 },
-    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 20, padding: spacing.md },
+    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 16, padding: spacing.md },
     errorText: { color: colors.danger, fontSize: fontSize.sm, fontWeight: '600' },
 
-    hero: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20, borderRadius: 28, backgroundColor: card, ...shadow },
-    // Logo G Ginnva dalam lingkaran putih, sama dengan avatar di header Beranda.
-    avatar: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#ffffff', borderWidth: 1, borderColor: line },
-    avatarLogo: { width: 64, height: 64 },
-    heroText: { flex: 1, gap: 3 },
-    heroName: { fontSize: 21, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
+    hero: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20, borderRadius: 24, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#ffffff', borderWidth: 1, borderColor: line },
+    avatarLogo: { width: 56, height: 56 },
+    heroText: { flex: 1, gap: 2 },
+    heroName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     heroSub: { fontSize: 14, fontWeight: '500', color: colors.textSecondary },
-    heroNumber: { marginTop: 4, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', fontSize: 12, fontWeight: '700', color: accentText, backgroundColor: colors.accentSoft },
+    heroNumber: { marginTop: 2, fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
-    attentionCard: { borderRadius: 26, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: card, ...shadow },
-    attentionTitle: { paddingTop: 6, paddingBottom: 2, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
+    attentionCard: { borderRadius: 20, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    attentionTitle: { paddingTop: 8, paddingBottom: 2, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
     attentionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
     attentionRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
-    attentionText: { flex: 1, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+    attentionText: { flex: 1, fontSize: 14, fontWeight: '500', lineHeight: 20 },
 
-    statRow: { flexDirection: 'row', gap: 10 },
-    statTile: { flex: 1, minHeight: 92, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 12, borderRadius: 24, backgroundColor: card, ...shadow },
-    statValue: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statValueSmall: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
-    statLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
+    statRow: { flexDirection: 'row', borderRadius: 20, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    statTile: { flex: 1, minHeight: 88, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 12 },
+    statDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: line },
+    statValue: { fontSize: 24, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statValueSmall: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    statLabel: { fontSize: 12, fontWeight: '500', color: colors.textMuted, textAlign: 'center' },
 
-    groupTitle: { marginTop: 10, marginLeft: 4, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    listCard: { borderRadius: 26, paddingHorizontal: 16, backgroundColor: card, ...shadow },
-    menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 },
+    groupTitle: { marginTop: 12, marginLeft: 4, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+    listCard: { borderRadius: 20, paddingHorizontal: 16, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingVertical: 10 },
     menuRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
-    menuIconWrap: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-    menuLabel: { flex: 1, fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    menuIconWrap: { width: 24, alignItems: 'center', justifyContent: 'center' },
+    menuLabel: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.textPrimary },
     menuBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
-    menuBadgeText: { color: '#ffffff', fontSize: 11.5, fontWeight: '800' },
+    menuBadgeText: { color: '#ffffff', fontSize: 11.5, fontWeight: '700' },
 
-    sectionCard: { borderRadius: 26, paddingHorizontal: 16, backgroundColor: card, ...shadow },
-    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 10 },
+    sectionDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10 },
     sectionHeadText: { flex: 1 },
-    sectionHeadTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    sectionHeadTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
     sectionHeadSummary: { fontSize: 13, fontWeight: '500', color: colors.textMuted, marginTop: 2 },
-    sectionBody: { gap: 14, paddingTop: 14, paddingBottom: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    sectionBody: { gap: 14, paddingTop: 4, paddingBottom: 18 },
 
     row: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
     rowLabel: { fontSize: 14, fontWeight: '500', color: colors.textMuted },
-    rowValue: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    rowValue: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
     hint: { fontSize: 12.5, lineHeight: 18, fontWeight: '500', color: colors.textMuted },
-    historyBox: { gap: 4, padding: 14, borderRadius: 18, backgroundColor: chip },
-    historyTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.4, color: colors.textMuted },
+    historyBox: { gap: 4, padding: 14, borderRadius: 16, backgroundColor: chip },
+    historyTitle: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     historyText: { fontSize: 13, lineHeight: 19, color: colors.textPrimary },
-    linkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 46, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    linkButtonText: { fontSize: 14.5, fontWeight: '800', color: colors.accent },
+    linkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 46, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
+    linkButtonText: { fontSize: 14.5, fontWeight: '600', color: accentText },
     docRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     docText: { flex: 1 },
-    docType: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    docType: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
     docName: { fontSize: 12.5, color: colors.textMuted },
     docDate: { fontSize: 12.5, color: colors.textMuted },
 
-    logoutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, marginTop: 8, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-    logoutText: { fontSize: 15.5, fontWeight: '800', color: colors.danger },
+    logoutButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, marginTop: 8, borderRadius: 18, borderWidth: 1, borderColor: colors.danger },
+    logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
   });
 }

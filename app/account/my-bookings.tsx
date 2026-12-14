@@ -29,6 +29,8 @@ interface MyBooking {
   end_date: string | null;
   cancel_reason: string | null;
   unread_count: number;
+  // SPK sudah dibuat toko: pelanggan boleh melihatnya (hanya baca).
+  has_spk?: boolean;
   // Kendaraan (Fase 1 pengerjaan ulang booking): kosong pada booking lama.
   vehicle_plate?: string | null;
   vehicle_brand?: string | null;
@@ -573,7 +575,7 @@ export default function MyBookingsScreen() {
                       <View style={styles.infoRow}>
                         <View style={styles.infoIcon}><Ionicons name="hourglass-outline" size={16} color={colors.accent} /></View>
                         <Text style={styles.infoText}>
-                          Estimasi {item.duration_days} hari kerja{item.end_date ? ` · s/d ${formatDate(item.end_date)}` : ''}
+                          Lama pengerjaan {item.duration_days} hari kerja{item.end_date ? ` · s/d ${formatDate(item.end_date)}` : ''}
                         </Text>
                       </View>
                     ) : null}
@@ -619,6 +621,18 @@ export default function MyBookingsScreen() {
                       ) : null}
                     </PressableScale>
                   )}
+
+                  {item.has_spk && item.status !== 'cancelled' ? (
+                    <PressableScale
+                      style={[styles.secondaryBtn, { flexGrow: 0 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Lihat SPK kendaraan"
+                      onPress={() => router.push(`/booking/${item.id}/spk` as never)}
+                    >
+                      <Ionicons name="document-text-outline" size={16} color={colors.textPrimary} />
+                      <Text style={styles.secondaryBtnText}>Lihat SPK</Text>
+                    </PressableScale>
+                  ) : null}
 
                   {canReschedule || canRequestCancel || item.status === 'pending' ? (
                     <View style={styles.secondaryRow}>

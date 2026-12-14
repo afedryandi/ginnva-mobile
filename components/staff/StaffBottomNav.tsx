@@ -34,9 +34,9 @@ function TabIcon({ active, icon, iconActive, color }: {
   );
 }
 
-// Bilah melayang di ATAS isi layar (area di kiri, kanan, dan bawahnya transparan, isi terlihat menembus), jadi daftar di layar utama memberi
-// ruang kosong sebesar ini di ujung bawahnya supaya item terakhir tidak tertutup.
-export const NAV_CLEARANCE = 128;
+// Bilah menempel di dasar layar dan berada DI ATAS isi (posisi absolut), jadi daftar di layar utama memberi ruang kosong sebesar ini di
+// ujung bawahnya supaya item terakhir tidak tertutup. Tinggi bilah = 56 + area aman perangkat (maks. ~34), ditambah napas 14.
+export const NAV_CLEARANCE = 104;
 
 export type StaffTab = 'home' | 'attendance' | 'work' | 'payroll' | 'profile';
 
@@ -110,10 +110,9 @@ export function StaffBottomNav({ active }: { active: StaffTab }) {
               if (!isActive) router.replace(tab.href as never);
             }}
           >
-            <View style={[styles.pill, isActive && styles.pillActive]}>
-              <TabIcon active={isActive} icon={tab.icon} iconActive={tab.iconActive} color={isActive ? accentText : colors.textMuted} />
-              <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>{tab.label}</Text>
-            </View>
+            <View style={[styles.indicator, isActive && styles.indicatorActive]} />
+            <TabIcon active={isActive} icon={tab.icon} iconActive={tab.iconActive} color={isActive ? accentText : colors.textMuted} />
+            <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>{tab.label}</Text>
           </Pressable>
         );
       })}
@@ -124,30 +123,22 @@ export function StaffBottomNav({ active }: { active: StaffTab }) {
 
 function createStyles(colors: typeof darkColors, insetsBottom: number, isDark: boolean, accentText: string) {
   return StyleSheet.create({
-    // Bilah tampak melayang: berujung bulat, berjarak dari tepi layar, dan berbayangan halus. Tetap berada DI DALAM alur tata letak (bukan
-    // menumpuk di atas isi), jadi daftar di 5 layar utama tidak tertutup dan tidak perlu ruang tambahan di bawahnya.
+    // Bilah menempel di dasar layar: latar rata, hanya garis tipis di tepi atas (tanpa bayangan), supaya isi layar terasa lebih lapang dan
+    // bilah tidak lagi menutupi baris terakhir daftar. Area aman perangkat ditambahkan di bawah item, bukan di antara item dan tepi.
     overlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     bar: {
       flexDirection: 'row',
-      marginHorizontal: spacing.md,
-      marginTop: spacing.xs,
-      marginBottom: Math.max(insetsBottom, spacing.sm + 4),
-      paddingVertical: 6,
+      paddingTop: 2,
+      paddingBottom: Math.max(insetsBottom, spacing.sm),
       paddingHorizontal: spacing.xs,
-      borderRadius: 28,
-      borderWidth: 1,
-      borderColor: isDark ? colors.border : '#ececf1',
-      backgroundColor: isDark ? colors.surface : colors.bg,
-      shadowColor: '#14141b',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: isDark ? 0.4 : 0.12,
-      shadowRadius: 20,
-      elevation: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: isDark ? colors.borderStrong : '#dcdce3',
+      backgroundColor: isDark ? colors.surface : '#ffffff',
     },
-    item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
-    // Tab aktif diberi latar lembut berbentuk pil: terlihat jelas tanpa bergantung pada warna ikon saja.
-    pill: { alignItems: 'center', gap: 2, minWidth: 64, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },
-    pillActive: { backgroundColor: colors.accentSoft },
+    item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 56 },
+    // Garis pendek di atas ikon: penanda tab aktif yang tetap terlihat walau warna tidak dibedakan.
+    indicator: { width: 20, height: 3, borderRadius: 2, backgroundColor: 'transparent', marginBottom: 3 },
+    indicatorActive: { backgroundColor: colors.accent },
     label: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
     labelActive: { color: accentText, fontWeight: '700' },
   });

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Toggle } from '@/components/ui/Toggle';
 import { parseDate, toLocalDateString } from '@/lib/dates';
 import {
   View, FlatList, TextInput, Pressable, StyleSheet, ScrollView,
-  Platform, Image, ActivityIndicator, Alert, Modal, Linking, Switch, Keyboard, AppState, useWindowDimensions,
+  Platform, Image, ActivityIndicator, Alert, Modal, Linking, Keyboard, AppState, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -26,6 +27,10 @@ import QualityCheckModal from '@/components/QualityCheckModal';
 import HandoverModal from '@/components/HandoverModal';
 import WhatsAppTemplatesModal, { WhatsAppBookingInfo } from '@/components/WhatsAppTemplatesModal';
 import IntakePhotosModal from '@/components/IntakePhotosModal';
+import { BookingMaterialsCard } from '@/components/staff/BookingMaterialsCard';
+import { BookingInvoiceCard } from '@/components/staff/BookingInvoiceCard';
+import { CompletionChecklistCard } from '@/components/staff/CompletionChecklistCard';
+import { DurationExtensionCard } from '@/components/staff/DurationExtensionCard';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -121,9 +126,10 @@ function ppfAreaLabel(ppf?: boolean | null, exterior?: boolean | null, interior?
   return 'Eksterior';
 }
 
-// Lama pengerjaan bawaan PPF: Eksterior 3 hari, Interior 1 hari, keduanya dijumlahkan; staf tetap bisa mengubahnya saat konfirmasi.
+// Lama pengerjaan bawaan PPF (sama dengan Booking::defaultDurationDays di server): Eksterior 4 hari, Interior saja 1 hari, keduanya sama dengan Eksterior
+// (Interior tidak menambah hari kerja); staf tetap bisa mengubahnya saat konfirmasi.
 function ppfDefaultDays(exterior?: boolean | null, interior?: boolean | null): number {
-  return (exterior || !interior ? 3 : 0) + (interior ? 1 : 0);
+  return exterior || !interior ? 4 : 1;
 }
 
 function withPpfArea(service: string | null | undefined, ppf?: boolean | null, exterior?: boolean | null, interior?: boolean | null): string | null {
@@ -243,6 +249,16 @@ export default function StaffBookingChatScreen() {
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
   const [qcModalOpen, setQcModalOpen] = useState(false);
   const [handoverModalOpen, setHandoverModalOpen] = useState(false);
+  // Serah terima sudah tercatat? Tahap "Serah Terima Unit" baru hijau saat booking selesai, jadi daftar tahap memberi penanda sendiri.
+  const [handoverRecorded, setHandoverRecorded] = useState(false);
+  // Pemeriksaan QC terakhir lulus (ready_at terisi): baris Quality Check di daftar tahap hijau walau booking belum diselesaikan.
+  const [qcReady, setQcReady] = useState(false);
+  useEffect(() => {
+    // Dibaca saat layar dibuka dan tiap daftar tahap / modal serah terima berubah, supaya penanda selalu mengikuti.
+    staffApiFetch<{ data: { handover: unknown | null } }>(`/api/staff/bookings/${bookingId}/handover`)
+      .then((res) => setHandoverRecorded(!!res.data.handover))
+      .catch(() => {});
+  }, [stagePickerOpen, handoverModalOpen, bookingId]);
   const [intakeModalOpen, setIntakeModalOpen] = useState(false);
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [waInfo, setWaInfo] = useState<WhatsAppBookingInfo | null>(null);
@@ -489,6 +505,7 @@ export default function StaffBookingChatScreen() {
           time: res.data.preferred_time ?? null,
           ready: !!res.data.ready_at,
         } : null);
+        setQcReady(!!res.data.ready_at);
         setBookingStatus(res.data.status);
         setSpkId(res.data.spk?.id ?? null);
         setBookingStoreId(res.data.store_id ?? null);
@@ -534,11 +551,11 @@ export default function StaffBookingChatScreen() {
   };
 
   // Durasi WAJIB diisi staff tiap kali approve. Default ditebak dari
-  // produk booking-nya (PPF 3 hari, lainnya 1 hari) supaya staff biasanya
+  // produk booking-nya (PPF 4 hari, lainnya 1 hari) supaya staff biasanya
   // tinggal konfirmasi tanpa perlu ubah — daftar tanggal kerja & kapasitas
   // default per tanggal langsung dimuat dari backend begitu modal dibuka.
   const openConfirmModal = () => {
-    const duration = productPpf ? (summary?.ppfDays ?? 3) : 1;
+    const duration = productPpf ? (summary?.ppfDays ?? 4) : 1;
     setConfirmDurationDays(String(duration));
     setConfirmModalOpen(true);
     loadCapacityPreview(duration);
@@ -697,6 +714,16 @@ export default function StaffBookingChatScreen() {
         }
       });
   }, [bookingId, installerOnly]);
+
+  // Kembali ke layar ini (mis. dari SPK yang baru dibuat) memuat ulang status, supaya menu Aksi langsung berubah dari "Buat SPK" menjadi
+  // "Lihat SPK" tanpa menunggu pembaruan 30 detik. Pemuatan pertama sudah dilakukan efek di bawah, jadi fokus pertama dilewati.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current) fetchBookingStatus();
+      focusedOnce.current = true;
+    }, [fetchBookingStatus])
+  );
 
   useEffect(() => {
     fetchBookingStatus();
@@ -1050,6 +1077,8 @@ export default function StaffBookingChatScreen() {
     let idx = trackStages.findIndex((s) => s.key === columnValue);
     // Booking sudah di tahap bersama (Quality Check/Serah Terima): seluruh track produk sudah selesai, jadi semua titiknya menyala.
     if (idx === -1 && SHARED_STAGES.some((sh) => sh.key === columnValue)) idx = trackStages.length - 1;
+    // Serah terima sudah dicatat: titik "Serah Terima Unit" ikut menyala walau booking belum diselesaikan.
+    if (handoverRecorded && trackStages[trackStages.length - 1].key === 'completed') idx = trackStages.length - 1;
     // Tiap tahap satu kolom: titik bergaris penghubung di atas, nama tahap di bawahnya.
     return trackStages.map((s, i) => {
       const isDone = i <= idx;
@@ -1123,10 +1152,13 @@ export default function StaffBookingChatScreen() {
       // "Tandai" ditekan (lihat handlePickStage & modal photoPromptOpen/
       // photoPreviewOpen). Ditemukan cocok lewat permintaan redesain user
       // 2026-08-28.
-      const isDoneRow = isCompletedRow ? currentStage === 'completed' : idx < effectiveIdx || (idx === effectiveIdx && !isMarkedInTrack && effectiveStage !== null);
+      const isDoneRow = isCompletedRow ? currentStage === 'completed' : idx < effectiveIdx || (idx === effectiveIdx && !isMarkedInTrack && effectiveStage !== null) || (isQcRow && qcReady && idx === effectiveIdx);
       // Track produk yang sudah lewat ke tahap bersama (Quality Check dst.) selesai seluruhnya: tahap terakhirnya hijau, bukan "saat ini".
-      const trackPassed = isSharedStageValue && !trackStages.some((st) => SHARED_STAGES.some((sh) => sh.key === st.key));
-      const isNowRow = !isCompletedRow && idx === effectiveIdx && !trackPassed;
+      // Booking sudah di tahap bersama (mis. Quality Check) sementara kolom track ini berhenti di tahap terakhirnya: track ini juga selesai.
+      const bookingAtShared = SHARED_STAGES.some((sh) => sh.key === (markedStage ?? currentStage));
+      const trackPassed = (isSharedStageValue || (bookingAtShared && !isMarkedInTrack && effectiveIdx === trackStages.length - 1))
+        && !trackStages.some((st) => SHARED_STAGES.some((sh) => sh.key === st.key));
+      const isNowRow = !isCompletedRow && idx === effectiveIdx && !trackPassed && !(isQcRow && qcReady);
       const isLast = idx === trackStages.length - 1;
       return (
         <View key={s.key} style={[styles.stgRow, !isLast && styles.stgRowDivider]}>
@@ -1134,12 +1166,14 @@ export default function StaffBookingChatScreen() {
             <Ionicons
               name={isDoneRow ? 'checkmark' : s.icon}
               size={isDoneRow ? 18 : 17}
-              color={isNowRow || isDoneRow ? '#ffffff' : colors.textMuted}
+              color={isNowRow ? (isDarkTheme ? '#ff6b8f' : '#cc1042') : isDoneRow ? '#22a06b' : colors.textMuted}
             />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.stgLabel, tandaiDisabled && !isNowRow && styles.stgLabelMuted]}>{s.label}</Text>
             {isNowRow ? <Text style={styles.stgNow}>Tahap saat ini</Text> : null}
+            {isQcRow && qcReady && !isCompletedRow ? <Text style={[styles.stgNow, { color: '#22a06b' }]}>Lulus</Text> : null}
+            {isCompletedRow && handoverRecorded && !isDoneRow ? <Text style={[styles.stgNow, { color: '#22a06b' }]}>Serah terima tercatat</Text> : null}
           </View>
           {!tandaiDisabled && !(isInstaller && (isQcRow || isCompletedRow)) ? (
             isQcRow ? (
@@ -1158,7 +1192,7 @@ export default function StaffBookingChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Buka Serah Terima Unit"
               >
-                <Text style={styles.stgBtnText}>Serah Terima</Text>
+                <Text style={styles.stgBtnText}>{handoverRecorded ? 'Lihat' : 'Serah terima'}</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -1476,8 +1510,8 @@ export default function StaffBookingChatScreen() {
       ? {
           key: 'spk',
           icon: 'document-text-outline',
-          title: spkId ? 'Lihat SPK' : 'Buat SPK',
-          hint: spkId ? 'Buka SPK booking ini' : 'Buat SPK untuk booking ini',
+          title: spkId ? 'Lihat SPK' : 'Lembar Penerimaan (SPK)',
+          hint: spkId ? 'Buka SPK booking ini' : 'Isi pemeriksaan fisik saat mobil diterima',
           onPress: () => (
             spkId
               ? router.push(`/staff/spks/${spkId}` as never)
@@ -1493,6 +1527,9 @@ export default function StaffBookingChatScreen() {
       : null,
     bookingStatus === 'confirmed' && currentStage === 'qc'
       ? { key: 'handover', icon: 'key-outline', title: 'Serah Terima Unit', hint: 'Serahkan kendaraan ke pelanggan', onPress: () => setHandoverModalOpen(true) }
+      : null,
+    bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller
+      ? { key: 'complete', icon: 'checkmark-circle-outline', title: 'Selesaikan Booking', hint: 'Tandai booking ini selesai', onPress: () => setCompleteModalOpen(true) }
       : null,
     isOpenBooking && !!waInfo
       ? { key: 'whatsapp', icon: 'logo-whatsapp', title: 'Kabari Pelanggan via WhatsApp', hint: 'Kirim kabar ke pelanggan memakai template pesan', tone: 'success' as const, onPress: () => setWaModalOpen(true) }
@@ -1515,21 +1552,23 @@ export default function StaffBookingChatScreen() {
 
   const HeaderBar = () => (
     <View style={styles.header}>
-      {router.canGoBack() ? (
-        <Pressable onPress={() => router.back()} style={styles.sideButton} accessibilityRole="button" accessibilityLabel="Kembali">
-          <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
-        </Pressable>
-      ) : (
-        <View style={styles.sideSpacer} />
-      )}
+      {/* Selalu tampil: setelah muat ulang halaman atau dibuka dari notifikasi tidak ada riwayat, jadi tombol kembali menuju daftar booking. */}
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/staff/bookings' as never))}
+        style={styles.sideButton}
+        accessibilityRole="button"
+        accessibilityLabel="Kembali"
+      >
+        <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
+      </Pressable>
       <View style={styles.headerCenter}>
         <Text style={styles.headerName} numberOfLines={1}>{vehicleInfo?.plate ?? summary?.customerName ?? 'Detail Booking'}</Text>
         {summary?.bookingNumber ? <Text style={styles.headerSub} numberOfLines={1}>{summary.bookingNumber}</Text> : null}
       </View>
       {canManageProgress && bookingActions.length > 0 ? (
         <Pressable onPress={() => setActionsOpen(true)} style={styles.actionsButton} accessibilityRole="button" accessibilityLabel="Buka menu aksi booking">
-          <Ionicons name="ellipsis-horizontal-circle-outline" size={20} color={isDarkTheme ? '#ff6b8f' : '#cc1042'} />
           <Text style={styles.actionsButtonText}>Aksi</Text>
+          <Ionicons name="chevron-down" size={16} color={isDarkTheme ? '#ff6b8f' : '#cc1042'} />
         </Pressable>
       ) : (
         <View style={styles.sideSpacer} />
@@ -1581,7 +1620,7 @@ export default function StaffBookingChatScreen() {
           ) : (
             <View style={styles.sideButton} />
           )}
-          <Text style={styles.headerTitle} numberOfLines={1}>Detail Pengerjaan</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>Detail pengerjaan</Text>
           <View style={styles.sideButton} />
         </View>
         {installerError ? (
@@ -1589,7 +1628,7 @@ export default function StaffBookingChatScreen() {
             <Ionicons name="cloud-offline-outline" size={32} color={colors.textMuted} />
             <Text style={styles.loadErrorText}>{installerError}</Text>
             <Pressable style={styles.retryBtn} onPress={() => { fetchInstallerBooking(); }}>
-              <Text style={styles.retryText}>Coba Lagi</Text>
+              <Text style={styles.retryText}>Coba lagi</Text>
             </Pressable>
           </View>
         ) : !b ? (
@@ -1617,9 +1656,6 @@ export default function StaffBookingChatScreen() {
               <View style={styles.divider} />
               {rows.map((row) => (
                 <View key={row.label} style={styles.infoRow}>
-                  <View style={styles.infoIcon}>
-                    <Ionicons name={row.icon} size={16} color={colors.accent} />
-                  </View>
                   <View style={styles.infoBody}>
                     <Text style={styles.infoLabel}>{row.label}</Text>
                     <Text style={styles.infoValue}>{row.value}</Text>
@@ -1633,6 +1669,7 @@ export default function StaffBookingChatScreen() {
                 <Text style={styles.installerValue}>{b.notes}</Text>
               </View>
             ) : null}
+            {b.status === 'confirmed' || b.status === 'completed' ? <BookingMaterialsCard bookingId={Number(bookingId)} /> : null}
             {(b.status === 'confirmed' || b.status === 'completed') && (b.spk || canCreateSpk) && (
               <Pressable
                 style={styles.retryBtn}
@@ -1643,11 +1680,11 @@ export default function StaffBookingChatScreen() {
                 )}
                 accessibilityRole="button"
               >
-                <Text style={[styles.retryText, { textAlign: 'center' }]}>{b.spk ? 'Lihat SPK' : 'Buat SPK'}</Text>
+                <Text style={[styles.retryText, { textAlign: 'center' }]}>{b.spk ? 'Lihat SPK' : 'Isi lembar penerimaan (SPK)'}</Text>
               </Pressable>
             )}
             {(b.status === 'confirmed' || b.status === 'completed') && !b.spk && !canCreateSpk && (
-              <Text style={styles.installerHint}>SPK belum dibuat.</Text>
+              <Text style={styles.installerHint}>Lembar Penerimaan (SPK) belum diisi.</Text>
             )}
             <Text style={styles.installerHint}>Chat dengan customer dipegang leader installer. Hubungi leader installer kalau ada kendala di lapangan.</Text>
           </ScrollView>
@@ -1666,7 +1703,7 @@ export default function StaffBookingChatScreen() {
           <Text style={styles.loadErrorText}>{loadError}</Text>
           {!isInstaller && (
             <Pressable style={styles.retryBtn} onPress={() => { fetchMessages(); }}>
-              <Text style={styles.retryText}>Coba Lagi</Text>
+              <Text style={styles.retryText}>Coba lagi</Text>
             </Pressable>
           )}
         </View>
@@ -1709,9 +1746,6 @@ export default function StaffBookingChatScreen() {
 
   const infoRow = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string, content: React.ReactNode) => (
     <View style={styles.infoRow}>
-      <View style={styles.infoIcon}>
-        <Ionicons name={icon} size={16} color={colors.accent} />
-      </View>
       <View style={styles.infoBody}>
         <Text style={styles.infoLabel}>{label}</Text>
         {content}
@@ -1741,11 +1775,13 @@ export default function StaffBookingChatScreen() {
       </View>
 
       {activeTab === 'ringkasan' ? (
+        <>
         <ScrollView contentContainerStyle={styles.summaryContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {canManageProgress && bookingStatus === 'pending' && renderAttention(
+          {/* Konfirmasi disembunyikan selama ada pengajuan jadwal ulang yang menunggu: putuskan pengajuannya dulu supaya tanggal yang dikunci sudah final. */}
+          {canManageProgress && bookingStatus === 'pending' && !rescheduleRequest && renderAttention(
             'pending', 'warning', 'time-outline', 'Booking ini menunggu konfirmasi.',
             <Pressable style={styles.attentionBtn} onPress={openConfirmModal} accessibilityRole="button">
-              <Text style={styles.attentionBtnText}>Konfirmasi Booking</Text>
+              <Text style={styles.attentionBtnText}>Konfirmasi booking</Text>
             </Pressable>
           )}
 
@@ -1842,7 +1878,7 @@ export default function StaffBookingChatScreen() {
                 <Text style={styles.cardTitle}>Progres pengerjaan</Text>
                 {canMarkStage && bookingStatus === 'confirmed' ? (
                   <Pressable style={styles.smallBtn} onPress={() => { setStagePickerOpen(true); setMarkedStage(null); }} accessibilityRole="button">
-                    <Text style={styles.smallBtnText}>Update tahap</Text>
+                    <Text style={styles.smallBtnText}>Perbarui tahap</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -1872,6 +1908,11 @@ export default function StaffBookingChatScreen() {
             </View>
           )}
 
+          {(bookingStatus === 'confirmed' || bookingStatus === 'completed') && !!bookingId ? <BookingMaterialsCard bookingId={Number(bookingId)} /> : null}
+          {(bookingStatus === 'confirmed' || bookingStatus === 'completed') && !!bookingId ? <BookingInvoiceCard bookingId={Number(bookingId)} /> : null}
+          {bookingStatus === 'confirmed' && !!bookingId ? <DurationExtensionCard bookingId={Number(bookingId)} /> : null}
+          {bookingStatus === 'confirmed' && !!bookingId ? <CompletionChecklistCard bookingId={Number(bookingId)} /> : null}
+
           {bookingStatus === 'completed' && !!spkId && (
             <Pressable
               style={styles.reminderBtn}
@@ -1895,12 +1936,21 @@ export default function StaffBookingChatScreen() {
               ) : (
                 <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.accent} />
               )}
-              <Text style={styles.reminderBtnText}>Kirim Pengingat Maintenance</Text>
+              <Text style={styles.reminderBtnText}>Kirim pengingat perawatan</Text>
             </Pressable>
           )}
 
 
         </ScrollView>
+        {/* Selesaikan booking: bilah tetap di bawah layar, muncul saat sudah di tahap Quality Check. */}
+        {bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller ? (
+          <View style={[styles.finishBar, { paddingBottom: (insets.bottom > 0 ? insets.bottom : spacing.sm) + spacing.sm }]}>
+            <Pressable style={styles.finishBtn} onPress={() => setCompleteModalOpen(true)} accessibilityRole="button" accessibilityLabel="Selesaikan booking">
+              <Text style={styles.finishBtnText}>Selesaikan booking</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        </>
       ) : (
         <View style={styles.flex} onLayout={onChatBoxLayout}>
       <View style={[styles.flex, { marginBottom: chatLift }]}>
@@ -1991,12 +2041,11 @@ export default function StaffBookingChatScreen() {
               <Text style={styles.actionsTitle}>Aksi Booking</Text>
               <ScrollView style={[styles.actionsList, { maxHeight: Math.max(240, windowHeight * 0.65) }]} showsVerticalScrollIndicator={false} nestedScrollEnabled>
                 {bookingActions.map((action) => {
-                  const toneColor = action.tone === 'danger' ? colors.danger : action.tone === 'warning' ? colors.warning : action.tone === 'success' ? colors.success : colors.accent;
-                  const toneBg = action.tone === 'danger' ? colors.dangerBg : action.tone === 'warning' ? colors.warningBg : action.tone === 'success' ? colors.successBg : colors.accentSoft;
+                  const toneColor = action.tone === 'danger' ? colors.danger : colors.textSecondary;
 
                   return (
                     <Pressable key={action.key} style={styles.actionRow} onPress={() => runBookingAction(action)} accessibilityRole="button" accessibilityLabel={action.title}>
-                      <View style={[styles.actionIconWrap, { backgroundColor: toneBg }]}>
+                      <View style={styles.actionIconWrap}>
                         <Ionicons name={action.icon} size={22} color={toneColor} />
                       </View>
                       <View style={styles.actionText}>
@@ -2045,14 +2094,13 @@ export default function StaffBookingChatScreen() {
           nominal+referral, VoucherResource untuk assign kode voucher
           fisik), tidak lagi berhubungan dengan penyelesaian booking di
           mobile app. */}
-      <QualityCheckModal visible={qcModalOpen} bookingId={bookingId} onClose={() => setQcModalOpen(false)} onSubmitted={(passed) => { if (passed) markQcStageAfterPass(); }} />
+      <QualityCheckModal visible={qcModalOpen} bookingId={bookingId} onClose={() => setQcModalOpen(false)} onSubmitted={(passed) => { setQcReady(passed); if (passed) markQcStageAfterPass(); }} />
       <WhatsAppTemplatesModal visible={waModalOpen} info={waInfo} onClose={() => setWaModalOpen(false)} />
       <IntakePhotosModal visible={intakeModalOpen} bookingId={bookingId} onClose={() => setIntakeModalOpen(false)} />
       <HandoverModal
         visible={handoverModalOpen}
         bookingId={bookingId}
         onClose={() => setHandoverModalOpen(false)}
-        onProceed={currentStage === 'qc' ? () => { setHandoverModalOpen(false); setTimeout(() => setCompleteModalOpen(true), 300); } : undefined}
       />
 
       <Modal visible={completeModalOpen} transparent animationType="fade" onRequestClose={() => setCompleteModalOpen(false)}>
@@ -2096,11 +2144,8 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
 
             <View style={styles.cxHead}>
-              <View style={[styles.cxIcon, { backgroundColor: colors.successBg }]}>
-                <Ionicons name="checkmark-circle-outline" size={26} color={colors.success} />
-              </View>
               <View style={styles.cxHeadText}>
-                <Text style={styles.asgTitle}>Tahap Ditandai</Text>
+                <Text style={styles.asgTitle}>Tahap ditandai</Text>
                 <Text style={styles.cxBooking} numberOfLines={1}>
                   {[...KACA_FILM_STAGES, ...PPF_STAGES, ...SHARED_STAGES].find((st) => st.key === photoPromptStage)?.label ?? 'Tambahkan foto progres?'}
                 </Text>
@@ -2108,17 +2153,13 @@ export default function StaffBookingChatScreen() {
             </View>
 
             <View style={styles.ppRow}>
-              <Pressable style={styles.ppTile} onPress={addStagePhotoFromCamera} accessibilityRole="button" accessibilityLabel="Ambil foto">
-                <View style={[styles.ppIcon, { backgroundColor: colors.accent }]}>
-                  <Ionicons name="camera-outline" size={24} color="#ffffff" />
-                </View>
-                <Text style={styles.ppTileText}>Ambil Foto</Text>
+              <Pressable style={[styles.ppTile, styles.ppTilePrimary]} onPress={addStagePhotoFromCamera} accessibilityRole="button" accessibilityLabel="Ambil foto">
+                <Ionicons name="camera-outline" size={22} color="#ffffff" />
+                <Text style={[styles.ppTileText, { color: '#ffffff' }]}>Ambil foto</Text>
               </Pressable>
               <Pressable style={styles.ppTile} onPress={addStagePhotosFromGallery} accessibilityRole="button" accessibilityLabel="Pilih dari galeri">
-                <View style={styles.ppIcon}>
-                  <Ionicons name="images-outline" size={24} color={colors.textPrimary} />
-                </View>
-                <Text style={styles.ppTileText}>Dari Galeri</Text>
+                <Ionicons name="images-outline" size={22} color={colors.textPrimary} />
+                <Text style={styles.ppTileText}>Dari galeri</Text>
               </Pressable>
             </View>
 
@@ -2194,11 +2235,8 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
 
             <View style={styles.cxHead}>
-              <View style={[styles.cxIcon, { backgroundColor: colors.successBg }]}>
-                <Ionicons name="checkmark-circle-outline" size={26} color={colors.success} />
-              </View>
               <View style={styles.cxHeadText}>
-                <Text style={styles.asgTitle}>Konfirmasi Booking</Text>
+                <Text style={styles.asgTitle}>Konfirmasi booking</Text>
                 <Text style={styles.cxBooking} numberOfLines={1}>
                   {[vehicleInfo?.plate ?? summary?.customerName, summary?.bookingNumber].filter(Boolean).join(' · ')}
                 </Text>
@@ -2226,7 +2264,7 @@ export default function StaffBookingChatScreen() {
                   maxLength={3}
                   accessibilityLabel="Lama pengerjaan dalam hari"
                 />
-                <Text style={styles.cfDurationUnit}>hari</Text>
+                <Text style={styles.cfDurationUnit}>hari kerja</Text>
               </View>
               {parseInt(confirmDurationDays, 10) !== capacityLoadedForDuration && !loadingCapacity && (
                 <Text style={styles.cfStale}>Daftar tanggal belum sesuai durasi ini dan akan dimuat ulang otomatis.</Text>
@@ -2342,11 +2380,8 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
 
             <View style={styles.cxHead}>
-              <View style={[styles.cxIcon, { backgroundColor: colors.accentSoft }]}>
-                <Ionicons name="calendar-outline" size={26} color={isDarkTheme ? '#ff6b8f' : '#cc1042'} />
-              </View>
               <View style={styles.cxHeadText}>
-                <Text style={styles.asgTitle}>Ubah Jadwal</Text>
+                <Text style={styles.asgTitle}>Ubah jadwal</Text>
                 {bookingDate ? (
                   <Text style={styles.cxBooking} numberOfLines={1}>
                     Saat ini {parseDate(bookingDate).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}
@@ -2358,10 +2393,9 @@ export default function StaffBookingChatScreen() {
             <ScrollView style={[styles.rsBody, { maxHeight: Math.max(220, windowHeight - insets.top - insets.bottom - sheetLift - 290) }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
               {rescheduleLoadFailed ? (
                 <View style={styles.rsNotice}>
-                  <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
                   <Text style={styles.rsNoticeText}>Ketersediaan tanggal gagal dimuat. Tanggal tetap dicek server saat disimpan.</Text>
                   <Pressable onPress={loadRescheduleAvailability} hitSlop={8} accessibilityRole="button">
-                    <Text style={styles.rsRetry}>Coba Lagi</Text>
+                    <Text style={styles.rsRetry}>Coba lagi</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -2378,7 +2412,6 @@ export default function StaffBookingChatScreen() {
 
               {rescheduleDate ? (
                 <View style={styles.rsPicked}>
-                  <Ionicons name="checkmark-circle" size={18} color={isDarkTheme ? '#ff6b8f' : '#cc1042'} />
                   <Text style={styles.rsPickedText}>
                     Jadwal baru {parseDate(rescheduleDate).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                   </Text>
@@ -2388,7 +2421,7 @@ export default function StaffBookingChatScreen() {
               <View style={styles.cxLabelRow}>
                 <Text style={styles.cxLabel}>Alasan</Text>
                 {bookingStatus === 'confirmed' ? (
-                  <View style={styles.cxRequired}><Text style={styles.cxRequiredText}>WAJIB</Text></View>
+                  <Text style={styles.cxRequiredText}>Wajib</Text>
                 ) : null}
               </View>
               <TextInput
@@ -2414,7 +2447,7 @@ export default function StaffBookingChatScreen() {
                 disabled={!rescheduleDate || rescheduling}
                 accessibilityRole="button"
               >
-                {rescheduling ? <ActivityIndicator size="small" color="#ffffff" /> : <Text style={styles.asgBtnSaveText}>Simpan Jadwal</Text>}
+                {rescheduling ? <ActivityIndicator size="small" color="#ffffff" /> : <Text style={styles.asgBtnSaveText}>Simpan jadwal</Text>}
               </Pressable>
             </View>
           </View>
@@ -2431,7 +2464,7 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
             <View style={styles.stgHead}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.asgTitle}>Update Tahap</Text>
+                <Text style={styles.asgTitle}>Perbarui tahap</Text>
                 <Text style={styles.stgSub} numberOfLines={1}>
                   {[vehicleInfo?.plate ?? summary?.customerName, summary?.bookingNumber].filter(Boolean).join(' · ')}
                 </Text>
@@ -2471,7 +2504,7 @@ export default function StaffBookingChatScreen() {
               )}
 
               {(productKacaFilm || productPpf) && (
-                <Text style={styles.stgGroup}>Tahap Akhir</Text>
+                <Text style={styles.stgGroup}>Tahap akhir</Text>
               )}
               <View style={styles.stgCard}>{renderStagePickerRows(SHARED_STAGES, currentStage, readyForQc)}</View>
             </ScrollView>
@@ -2486,11 +2519,8 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
 
             <View style={styles.cxHead}>
-              <View style={styles.cxIcon}>
-                <Ionicons name="close-circle-outline" size={26} color={colors.danger} />
-              </View>
               <View style={styles.cxHeadText}>
-                <Text style={styles.asgTitle}>Batalkan Booking</Text>
+                <Text style={styles.asgTitle}>Batalkan booking</Text>
                 <Text style={styles.cxBooking} numberOfLines={1}>
                   {[vehicleInfo?.plate ?? summary?.customerName, summary?.bookingNumber].filter(Boolean).join(' · ')}
                 </Text>
@@ -2500,7 +2530,7 @@ export default function StaffBookingChatScreen() {
             <View style={styles.cxLabelRow}>
               <Text style={styles.cxLabel}>Alasan</Text>
               {bookingStatus === 'confirmed' ? (
-                <View style={styles.cxRequired}><Text style={styles.cxRequiredText}>WAJIB</Text></View>
+                <Text style={styles.cxRequiredText}>Wajib</Text>
               ) : null}
             </View>
             <TextInput
@@ -2515,11 +2545,11 @@ export default function StaffBookingChatScreen() {
             <Text style={styles.cxHint}>Alasan ini dikirim ke pelanggan.</Text>
 
             <View style={styles.asgFooter}>
-              <Pressable style={[styles.asgBtn, styles.asgBtnCancel]} onPress={() => setCancelModalOpen(false)} disabled={cancelling} accessibilityRole="button">
+              <Pressable style={[styles.asgBtn, styles.cxBtnClose]} onPress={() => setCancelModalOpen(false)} disabled={cancelling} accessibilityRole="button">
                 <Text style={styles.asgBtnCancelText}>Tutup</Text>
               </Pressable>
               <Pressable style={[styles.asgBtn, { backgroundColor: colors.danger }, cancelling && { opacity: 0.6 }]} onPress={submitCancelBooking} disabled={cancelling} accessibilityRole="button">
-                {cancelling ? <ActivityIndicator size="small" color="#ffffff" /> : <Text style={styles.asgBtnSaveText}>Batalkan Booking</Text>}
+                {cancelling ? <ActivityIndicator size="small" color="#ffffff" /> : <Text style={styles.asgBtnSaveText}>Batalkan booking</Text>}
               </Pressable>
             </View>
           </View>
@@ -2578,7 +2608,7 @@ export default function StaffBookingChatScreen() {
 
               <View style={styles.cxLabelRow}>
                 <Text style={styles.cxLabel}>Alasan koreksi</Text>
-                <View style={styles.cxRequired}><Text style={styles.cxRequiredText}>WAJIB</Text></View>
+                <Text style={styles.cxRequiredText}>Wajib</Text>
               </View>
               <TextInput
                 style={styles.cxInput}
@@ -2614,8 +2644,8 @@ export default function StaffBookingChatScreen() {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !assignSaving && setAssignModalOpen(false)} accessibilityLabel="Tutup" />
           <View style={[styles.asgSheet, { paddingBottom: 16 + insets.bottom }]}>
             <View style={styles.asgHandle} />
-            <Text style={styles.asgTitle}>Assignment Booking</Text>
-            <Text style={styles.asgSubtitle}>Pilih installer yang mengerjakan dan direksi yang memantau chat dan progres booking ini.</Text>
+            <Text style={styles.asgTitle}>Tugaskan tim</Text>
+            <Text style={styles.asgSubtitle}>Pilih installer yang mengerjakan dan direksi yang memantau chat serta progres booking ini.</Text>
 
             {assignLoading ? (
               <ActivityIndicator color={colors.accent} style={{ marginVertical: spacing.xl }} />
@@ -2637,16 +2667,12 @@ export default function StaffBookingChatScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`${f.label}: ${summary}. Ketuk untuk memilih`}
                     >
-                      <View style={styles.asgSectionIcon}>
-                        <Ionicons name={f.icon} size={16} color={isDarkTheme ? '#ff6b8f' : '#cc1042'} />
-                      </View>
                       <View style={styles.asgFieldText}>
-                        <Text style={styles.asgFieldLabel}>{f.label}</Text>
-                        <Text style={[styles.asgFieldValue, names.length === 0 && { color: colors.textMuted, fontWeight: '500' }]} numberOfLines={1}>
+                        <Text style={styles.asgFieldLabel}>{f.label}{names.length > 0 ? ` · ${names.length} dipilih` : ''}</Text>
+                        <Text style={[styles.asgFieldValue, names.length === 0 && { color: colors.textMuted, fontWeight: '500' }]} numberOfLines={2}>
                           {f.options.length === 0 ? f.empty : summary}
                         </Text>
                       </View>
-                      {names.length > 0 ? <Text style={styles.asgCount}>{names.length}</Text> : null}
                       <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
                     </Pressable>
                   );
@@ -2658,11 +2684,9 @@ export default function StaffBookingChatScreen() {
                     {installerOptions.filter((o) => selectedInstallerIds.includes(o.id)).map((o, i, arr) => (
                       <View key={o.id} style={[styles.asgChatRow, i < arr.length - 1 && styles.asgChatDivider]}>
                         <Text style={styles.asgChatName} numberOfLines={1}>{o.name}</Text>
-                        <Switch
+                        <Toggle
                           value={chatInstallerIds.includes(o.id)}
                           onValueChange={(on) => setChatInstallerIds((prev) => (on ? [...prev.filter((x) => x !== o.id), o.id] : prev.filter((x) => x !== o.id)))}
-                          trackColor={{ false: isDarkTheme ? '#3a3a44' : '#d9d9e0', true: colors.accent }}
-                          thumbColor="#ffffff"
                           accessibilityLabel={`Izinkan ${o.name} mengakses chat booking`}
                         />
                       </View>
@@ -2691,9 +2715,7 @@ export default function StaffBookingChatScreen() {
             <View style={styles.asgHandle} />
             <View style={styles.asgPickerHead}>
               <Text style={styles.asgTitle}>{assignPicker === 'installer' ? 'Pilih installer' : 'Pilih direksi'}</Text>
-              <Pressable onPress={() => setAssignPicker(null)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.asgDone}>Selesai</Text>
-              </Pressable>
+              <Text style={styles.asgCount}>{(assignPicker === 'installer' ? selectedInstallerIds : selectedWatcherIds).length} dipilih</Text>
             </View>
             {(assignPicker === 'installer' ? installerOptions : direksiOptions).length > 6 ? (
               <TextInput
@@ -2721,9 +2743,6 @@ export default function StaffBookingChatScreen() {
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked }}
                       >
-                        <View style={[styles.asgAvatar, checked && styles.asgAvatarOn]}>
-                          <Text style={[styles.asgAvatarText, checked && { color: '#ffffff' }]}>{opt.name.trim().charAt(0).toUpperCase()}</Text>
-                        </View>
                         <View style={styles.asgPerson}>
                           <Text style={styles.asgName} numberOfLines={1}>{opt.name}</Text>
                           {isInstallerPick && opt.level ? <Text style={styles.asgLevel}>{TECHNICIAN_LEVEL_LABEL[opt.level] ?? opt.level}</Text> : null}
@@ -2736,6 +2755,11 @@ export default function StaffBookingChatScreen() {
                   })}
               </View>
             </ScrollView>
+            <View style={styles.asgFooter}>
+              <Pressable style={[styles.asgBtn, styles.asgBtnSave]} onPress={() => setAssignPicker(null)} accessibilityRole="button">
+                <Text style={styles.asgBtnSaveText}>Selesai</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -2855,44 +2879,43 @@ function SinglePhoto({ url, style }: { url: string; style: React.ComponentProps<
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda, Absensi, Izin & Cuti, dan formulir SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const shadow = {};
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: screenBg },
   flex: { flex: 1 },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl },
   loadErrorText: { fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
-  retryBtn: { paddingHorizontal: spacing.lg, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: radius.pill },
-  retryText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.sm },
-  installerCard: { gap: spacing.xs, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+  retryBtn: { paddingHorizontal: spacing.lg, height: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 16 },
+  retryText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.sm },
+  installerCard: { gap: spacing.xs, padding: 20, borderRadius: 22, backgroundColor: card, ...hair },
   installerRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  installerLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
+  installerLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
   installerValue: { fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary, fontWeight: '500' },
   installerHint: { fontSize: 12.5, fontWeight: '500', lineHeight: 18, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  sideButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+  sideButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
   sideSpacer: { width: 44, height: 44 },
-  actionsButton: { minWidth: 44, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.accentSoft },
-  actionsButtonText: { fontSize: fontSize.sm, fontWeight: '800', color: accentText },
+  actionsButton: { minWidth: 44, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
+  actionsButtonText: { fontSize: fontSize.sm, fontWeight: '600', color: accentText },
   actionsBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  actionsSheet: { backgroundColor: isDark ? colors.bg : '#ffffff', borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 12, paddingBottom: spacing.lg, maxHeight: '85%' },
+  actionsSheet: { backgroundColor: isDark ? colors.bg : '#ffffff', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 12, paddingBottom: spacing.lg, maxHeight: '85%' },
   actionsHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, marginBottom: 14 },
-  actionsTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary, marginBottom: 6 },
+  actionsTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary, marginBottom: 8 },
   actionsList: { flexGrow: 0, flexShrink: 1 },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20 },
-  actionIconWrap: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 16 },
+  actionIconWrap: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actionText: { flex: 1 },
-  actionTitle: { fontSize: fontSize.base, fontWeight: '700', color: colors.textPrimary },
-  actionsClose: { marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip },
-  actionsCloseText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
-  headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+  actionTitle: { fontSize: fontSize.base, fontWeight: '500', color: colors.textPrimary },
+  actionsClose: { marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: chip },
+  actionsCloseText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
+  headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
   vehicleBar: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
@@ -2936,7 +2959,7 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     backgroundColor: colors.accent,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
+    borderRadius: 12,
   },
   pendingBannerBtnDisabled: { opacity: 0.6 },
   pendingBannerBtnText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.xs },
@@ -2951,7 +2974,7 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: 2,
   },
   stageStripLabel: {
-    width: 60, fontSize: 12, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase',
+    width: 60, fontSize: 12, fontWeight: '600', color: colors.textMuted,
   },
   stageStrip: {
     flex: 1, flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.xs,
@@ -2968,12 +2991,12 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
 
   stagePicker: { backgroundColor: colors.surface, padding: spacing.md, gap: spacing.sm },
   stagePickerTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-  stagePickerGroupLabel: { fontSize: 11.5, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: spacing.sm },
+  stagePickerGroupLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: spacing.sm },
   stagePickerHint: { fontSize: 12.5, fontWeight: '600', color: accentText, marginBottom: 4 },
   stagePickerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stagePickerLabel: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
-  stagePickerBtn: { paddingHorizontal: 16, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent },
-  stagePickerBtnText: { fontSize: 13, fontWeight: '800', color: '#ffffff' },
+  stagePickerBtn: { paddingHorizontal: 16, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.accent },
+  stagePickerBtnText: { fontSize: 13, fontWeight: '600', color: '#ffffff' },
   stagePickerBtnDisabled: { backgroundColor: chip, opacity: 0.6 },
   stagePhotoPreviewItem: { width: 90, height: 90, borderRadius: radius.md, overflow: 'hidden' },
   stagePhotoPreviewImage: { width: '100%', height: '100%' },
@@ -2993,7 +3016,7 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
   bubbleWrapRight: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   bubble: { borderRadius: 22, paddingHorizontal: 15, paddingVertical: 11, overflow: 'hidden' },
   bubbleAdmin: { backgroundColor: colors.accent, borderBottomRightRadius: 6 },
-  bubbleCustomer: { backgroundColor: card, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: line },
+  bubbleCustomer: { backgroundColor: card, borderBottomLeftRadius: 6, ...hair },
   bubbleText: { fontSize: fontSize.sm + 1, color: colors.textPrimary, lineHeight: 21 },
   bubbleTextAdmin: { color: '#ffffff' },
   bubblePhoto: { width: 220, height: 165, borderRadius: 18, marginBottom: 6 },
@@ -3004,9 +3027,9 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
   stageMessageTime: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted, alignSelf: 'center', fontVariant: ['tabular-nums'] },
 
   stageMessageWrap: { alignSelf: 'center', alignItems: 'center', gap: 4, marginVertical: spacing.xs },
-  stageMessage: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accentSoft, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
+  stageMessage: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
   stageMessageIcon: { marginTop: 1 },
-  stageMessageText: { fontSize: 12.5, fontWeight: '800', color: accentText, lineHeight: 16, includeFontPadding: false },
+  stageMessageText: { fontSize: 12.5, fontWeight: '600', color: accentText, lineHeight: 16, includeFontPadding: false },
   viewerBackdrop: { flex: 1, backgroundColor: '#000000' },
   viewerImage: { width: '100%', height: '80%' },
   viewerCloseBtn: { position: 'absolute', top: 48, right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
@@ -3018,77 +3041,76 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
 
   // ─── Rombak tampilan detail (2026-11-02): tab Ringkasan/Chat, kartu bertitik jelas ───
   headerCenter: { flex: 1, gap: 2 },
-  headerName: { fontSize: 22, fontWeight: '800', letterSpacing: -0.6, color: colors.textPrimary },
+  headerName: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
   headerSub: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  tabBar: { flexDirection: 'row', gap: 6, marginHorizontal: 20, marginTop: 2, padding: 5, borderRadius: radius.pill, backgroundColor: chip },
-  tabItem: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.pill },
-  tabItemActive: { backgroundColor: card, ...shadow },
-  tabText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textMuted },
-  tabTextActive: { color: colors.textPrimary, fontWeight: '800' },
+  tabBar: { flexDirection: 'row', gap: 4, marginHorizontal: 20, marginTop: 2, padding: 4, borderRadius: 18, backgroundColor: chip },
+  tabItem: { flex: 1, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14 },
+  tabItemActive: { backgroundColor: card, ...hair },
+  tabText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted },
+  tabTextActive: { color: colors.textPrimary, fontWeight: '700' },
   tabDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
 
-  summaryContent: { paddingHorizontal: 20, paddingTop: 14, gap: 14, paddingBottom: spacing.xxl },
-  card: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+  summaryContent: { paddingHorizontal: 20, paddingTop: 16, gap: 14, paddingBottom: spacing.xxl },
+  card: { gap: 16, padding: 20, borderRadius: 22, backgroundColor: card, ...hair },
   cardHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  cardTitle: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+  cardTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
   mutedText: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
-  divider: { height: 1, backgroundColor: line },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: line },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   heroTitleWrap: { flex: 1 },
-  heroPlate: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+  heroPlate: { fontSize: 26, fontWeight: '700', letterSpacing: -0.6, color: colors.textPrimary },
   heroSub: { fontSize: fontSize.sm + 1, fontWeight: '500', color: colors.textMuted, marginTop: 2 },
   heroNumber: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  statusBadge: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
-  statusBadgeText: { fontSize: 12, fontWeight: '800' },
+  statusBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
+  statusBadgeText: { fontSize: 12.5, fontWeight: '600' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: chip },
-  chipText: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, ...hair },
+  chipText: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  infoIcon: { width: 36, height: 36, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   infoBody: { flex: 1, gap: 2 },
-  infoLabel: { fontSize: 12.5, color: colors.textMuted, fontWeight: '600' },
-  infoValue: { fontSize: fontSize.sm + 1, color: colors.textPrimary, fontWeight: '700', lineHeight: 22 },
-  infoLink: { fontSize: 13, color: accentText, fontWeight: '800', marginTop: 2 },
+  infoLabel: { fontSize: 13, color: colors.textMuted, fontWeight: '500' },
+  infoValue: { fontSize: fontSize.sm + 1, color: colors.textPrimary, fontWeight: '600', lineHeight: 22 },
+  infoLink: { fontSize: 13, color: accentText, fontWeight: '600', marginTop: 2 },
   contactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  contactBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: chip },
-  contactBtnText: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-  attentionCard: { borderRadius: 24, padding: 18, gap: 14 },
+  contactBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 14, ...hair },
+  contactBtnText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+  attentionCard: { borderRadius: 22, padding: 20, gap: 14 },
   attentionHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  attentionText: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '700', lineHeight: 22 },
+  attentionText: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '600', lineHeight: 22 },
   attentionButtons: { flexDirection: 'row', gap: spacing.sm },
-  attentionBtn: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent, paddingHorizontal: spacing.md },
+  attentionBtn: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.accent, paddingHorizontal: spacing.md },
   attentionBtnGhost: { backgroundColor: card },
   attentionBtnDisabled: { opacity: 0.6 },
-  attentionBtnText: { color: '#ffffff', fontWeight: '800', fontSize: fontSize.sm + 1 },
-  progressSummary: { fontSize: fontSize.base + 1, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+  attentionBtnText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.sm + 1 },
+  progressSummary: { fontSize: fontSize.base, fontWeight: '600', letterSpacing: -0.2, color: colors.textPrimary },
   progressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  progressLabel: { width: 64, paddingTop: 9, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.4, color: colors.textMuted, textTransform: 'uppercase' },
-  smallBtn: { alignSelf: 'flex-start', paddingHorizontal: 16, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-  smallBtnText: { fontSize: 13, fontWeight: '800', color: accentText },
+  progressLabel: { width: 64, paddingTop: 9, fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  smallBtn: { alignSelf: 'flex-start', paddingHorizontal: 16, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
+  smallBtnText: { fontSize: 13, fontWeight: '600', color: accentText },
   completeBackdrop: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg,
   },
-  completeSheet: { width: '100%', backgroundColor: isDark ? colors.surface : '#ffffff', borderRadius: 28, padding: 22, gap: spacing.xs },
-  completeTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary },
+  completeSheet: { width: '100%', backgroundColor: isDark ? colors.surface : '#ffffff', borderRadius: 24, padding: 24, gap: spacing.xs },
+  completeTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
   completeSubtitle: { fontSize: 13, fontWeight: '500', color: colors.textMuted, lineHeight: 19, marginBottom: spacing.sm },
   completeLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary, marginTop: spacing.sm, marginBottom: 6 },
   completeHint: { fontSize: 12, color: colors.accent, marginTop: 4, lineHeight: 15 },
-  completeInput: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, fontSize: fontSize.sm + 1, color: colors.textPrimary, backgroundColor: chip },
+  completeInput: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontSize: fontSize.sm + 1, color: colors.textPrimary, ...hair },
   confirmFieldRow: { marginTop: spacing.sm },
   confirmFieldLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary, marginBottom: 6 },
-  confirmFieldInput: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, fontSize: fontSize.sm + 1, color: colors.textPrimary, backgroundColor: chip },
+  confirmFieldInput: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontSize: fontSize.sm + 1, color: colors.textPrimary, ...hair },
   completeActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
-  completeBtn: { flex: 1, height: 50, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  completeBtn: { flex: 1, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   completeBtnCancel: { backgroundColor: chip },
   // Tombol lebar penuh untuk daftar menurun (kolom): tinggi minimum dan padding, tanpa flex, supaya tidak runtuh.
   photoPromptBtn: {
-    alignSelf: 'stretch', minHeight: 48, paddingVertical: 12, paddingHorizontal: spacing.md, borderRadius: radius.pill,
+    alignSelf: 'stretch', minHeight: 48, paddingVertical: 12, paddingHorizontal: spacing.md, borderRadius: 16,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
-  completeBtnCancelText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textSecondary },
+  completeBtnCancelText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textSecondary },
   completeBtnConfirm: { backgroundColor: colors.accent },
-  completeBtnConfirmText: { fontSize: fontSize.sm + 1, fontWeight: '800', color: '#ffffff' },
-  assignOptionList: { borderRadius: 20, overflow: 'hidden', backgroundColor: chip },
+  completeBtnConfirmText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: '#ffffff' },
+  assignOptionList: { borderRadius: 16, overflow: 'hidden', ...hair },
   assignOptionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 16, paddingVertical: 12 },
   assignOptionRowActive: { backgroundColor: colors.accentSoft },
   assignOptionText: { fontSize: fontSize.sm, color: colors.textPrimary, flex: 1 },
@@ -3098,86 +3120,86 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
 
   // ─── Assignment booking (lembar bawah) ───
   asgBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  asgSheet: { maxHeight: '88%', paddingHorizontal: 20, paddingTop: 12, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: isDark ? colors.bg : '#ffffff' },
+  asgSheet: { maxHeight: '88%', paddingHorizontal: 24, paddingTop: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: isDark ? colors.bg : '#ffffff' },
   asgHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14, backgroundColor: colors.borderStrong },
-  asgTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
-  asgSubtitle: { marginTop: 4, marginBottom: 14, fontSize: 13, fontWeight: '500', lineHeight: 19, color: colors.textMuted },
+  asgTitle: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
+  asgSubtitle: { marginTop: 6, marginBottom: 20, fontSize: 13, fontWeight: '500', lineHeight: 19, color: colors.textMuted },
   asgBody: { flexGrow: 0, flexShrink: 1 },
   asgSectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   asgSectionIcon: { width: 30, height: 30, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-  asgSectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-  asgCount: { fontSize: 12.5, fontWeight: '800', color: accentText },
-  asgList: { borderRadius: 22, overflow: 'hidden', backgroundColor: chip },
-  asgRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  asgRowBorder: { borderTopWidth: 1, borderTopColor: isDark ? colors.border : '#e3e3ea' },
-  asgRowActive: { backgroundColor: colors.accentSoft },
-  asgAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card },
+  asgSectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+  asgCount: { fontSize: 12.5, fontWeight: '600', color: accentText },
+  asgList: { borderRadius: 20, overflow: 'hidden', ...hair },
+  asgRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, minHeight: 56 },
+  asgRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+  asgRowActive: { backgroundColor: isDark ? colors.surfaceElevated : '#fafafc' },
+  asgAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
   asgAvatarOn: { backgroundColor: colors.accent },
-  asgAvatarText: { fontSize: fontSize.base, fontWeight: '800', color: accentText },
+  asgAvatarText: { fontSize: fontSize.base, fontWeight: '700', color: accentText },
   asgPerson: { flex: 1, gap: 1 },
-  asgName: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
+  asgName: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
   asgLevel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-  asgCheck: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: isDark ? '#4b4b57' : '#cfcfd8', alignItems: 'center', justifyContent: 'center' },
+  asgCheck: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: isDark ? '#4b4b57' : '#cfcfd8', alignItems: 'center', justifyContent: 'center' },
   asgCheckOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   asgEmpty: { padding: 18, fontSize: 13, fontWeight: '500', textAlign: 'center', color: colors.textMuted },
-  asgFooter: { flexDirection: 'row', gap: 12, paddingTop: 16 },
-  asgBtn: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  asgFooter: { flexDirection: 'row', gap: 12, paddingTop: 20 },
+  asgBtn: { flex: 1, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   asgBtnCancel: { backgroundColor: chip },
-  asgBtnCancelText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textSecondary },
+  asgBtnCancelText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textSecondary },
   asgBtnSave: { backgroundColor: colors.accent },
-  asgBtnSaveText: { fontSize: fontSize.sm + 1, fontWeight: '800', color: '#ffffff' },
-  asgFields: { gap: 10 },
-  asgChat: { marginTop: 4, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 22, backgroundColor: chip },
-  asgChatTitle: { paddingTop: 8, paddingBottom: 4, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
+  asgBtnSaveText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: '#ffffff' },
+  asgFields: { gap: 12 },
+  asgChat: { marginTop: 4, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, ...hair },
+  asgChatTitle: { paddingTop: 8, paddingBottom: 4, fontSize: 13, fontWeight: '600', color: colors.textMuted },
   asgChatRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   asgChatDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
   asgChatName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  asgField: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: chip },
+  asgField: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, ...hair },
   asgFieldText: { flex: 1, gap: 2 },
-  asgFieldLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
-  asgFieldValue: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
-  asgPickerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
-  asgDone: { fontSize: fontSize.sm + 1, fontWeight: '800', color: accentText },
-  asgSearch: { height: 46, paddingHorizontal: 18, marginBottom: 12, borderRadius: 23, backgroundColor: chip, fontSize: fontSize.sm + 1, color: colors.textPrimary },
+  asgFieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
+  asgFieldValue: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
+  asgPickerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 },
+  asgDone: { fontSize: fontSize.sm + 1, fontWeight: '600', color: accentText },
+  asgSearch: { height: 48, paddingHorizontal: 18, marginBottom: 12, borderRadius: 16, ...hair, fontSize: fontSize.sm + 1, color: colors.textPrimary },
   asgPickerList: { flexGrow: 0, flexShrink: 1 },
-  cxHead: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
+  cxHead: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
   cxHeadText: { flex: 1, gap: 2 },
-  cxIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
+  cxBtnClose: { ...hair },
   cxBooking: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  cxLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  cxLabel: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-  cxRequired: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-  cxRequiredText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: colors.danger },
-  cxInput: { minHeight: 104, maxHeight: 160, padding: 14, borderRadius: 20, backgroundColor: chip, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
-  cxHint: { marginTop: 8, fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+  cxLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, marginBottom: 8 },
+  cxLabel: { fontSize: 13, fontWeight: '500', color: colors.textSecondary },
+  cxRequiredText: { fontSize: 13, fontWeight: '500', color: colors.danger },
+  cxInput: { minHeight: 112, maxHeight: 160, padding: 16, borderRadius: 16, ...hair, fontSize: fontSize.sm + 1, lineHeight: 22, color: colors.textPrimary },
+  cxHint: { marginTop: 8, fontSize: 13, fontWeight: '400', color: colors.textMuted },
   rsBody: { flexGrow: 0, flexShrink: 1 },
-  rsNotice: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 14, marginBottom: 12, borderRadius: 18, backgroundColor: colors.warningBg },
+  rsNotice: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 14, marginBottom: 12, borderRadius: 16, backgroundColor: colors.warningBg },
   rsNoticeText: { flex: 1, fontSize: 12.5, fontWeight: '600', lineHeight: 18, color: colors.warning },
   rsRetry: { fontSize: 12.5, fontWeight: '800', color: accentText },
-  rsPicked: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: colors.accentSoft },
-  rsPickedText: { flex: 1, fontSize: 13.5, fontWeight: '800', color: accentText },
-  cfDuration: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 72, borderRadius: 22, backgroundColor: chip },
-  cfDurationInput: { minWidth: 56, padding: 0, textAlign: 'center', fontSize: 36, fontWeight: '800', letterSpacing: -1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  cfDurationUnit: { fontSize: fontSize.base, fontWeight: '700', color: colors.textMuted, marginTop: 8 },
+  rsPicked: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
+  rsPickedText: { flex: 1, fontSize: 13.5, fontWeight: '600', color: accentText },
+  // Angka dan satuan satu kelompok di tengah: lebar input tetap (bukan minWidth) supaya satuan tidak terdorong ke tepi kartu.
+  cfDuration: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 72, paddingHorizontal: 16, borderRadius: 18, ...hair },
+  cfDurationInput: { width: 64, flexGrow: 0, flexShrink: 0, padding: 0, textAlign: 'right', fontSize: 36, fontWeight: '800', letterSpacing: -1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  cfDurationUnit: { flexShrink: 0, fontSize: fontSize.base, fontWeight: '700', color: colors.textMuted, marginTop: 10 },
   cfStale: { marginTop: 8, fontSize: 12.5, fontWeight: '600', lineHeight: 18, color: colors.warning },
   cfEmpty: { fontSize: 13, fontWeight: '500', color: colors.textMuted, marginVertical: spacing.sm },
-  cfList: { borderRadius: 22, overflow: 'hidden', backgroundColor: chip },
+  cfList: { borderRadius: 20, overflow: 'hidden', ...hair },
   cfRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  cfRowBorder: { borderTopWidth: 1, borderTopColor: isDark ? colors.border : '#e3e3ea' },
+  cfRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
   cfDate: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
   cfClosed: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
-  cfPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
-  cfPillText: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  cfPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  cfPillText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   // paddingHorizontal/Vertical milik .bubble mengalahkan `padding`, jadi harus ditimpa dengan nama yang sama.
   bubbleMedia: { paddingHorizontal: 3, paddingVertical: 3 },
   bubblePhotoFlush: { marginBottom: 0, borderRadius: 19 },
   photoGridFlush: { marginBottom: 0 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, padding: 5, borderRadius: 30, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, padding: 5, borderRadius: 26, backgroundColor: card, ...hair },
   sendBtnIdle: { opacity: 0.35 },
-  daySep: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12, borderRadius: radius.pill, backgroundColor: chip },
-  daySepText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+  daySep: { alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6, marginBottom: 12, borderRadius: 12, backgroundColor: chip },
+  daySepText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   chatEmpty: { alignItems: 'center', gap: 10, paddingVertical: 60 },
-  chatEmptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+  chatEmptyIcon: { width: 72, height: 72, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
   chatEmptyText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted },
   viewerStage: { flex: 1 },
   viewerBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
@@ -3186,28 +3208,31 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
   viewerSaveText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: '#ffffff' },
   stgHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   stgSub: { marginTop: 2, fontSize: 13.5, fontWeight: '500', color: colors.textMuted },
-  stgClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-  stgGroup: { marginTop: 14, marginBottom: 8, marginLeft: 4, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-  stgCard: { borderRadius: 22, paddingHorizontal: 14, backgroundColor: isDark ? colors.surface : '#f5f5f8' },
-  stgRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  stgClose: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+  stgGroup: { marginTop: 14, marginBottom: 8, marginLeft: 4, fontSize: 13, fontWeight: '600', color: colors.textMuted },
+  stgCard: { borderRadius: 20, paddingHorizontal: 16, ...hair },
+  stgRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   stgRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
-  stgIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-  stgIconNow: { backgroundColor: colors.accent },
-  stgIconDone: { backgroundColor: '#22a06b' },
-  stgLabel: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  stgIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', ...hair },
+  stgIconNow: { borderColor: accentText },
+  stgIconDone: { borderColor: '#22a06b' },
+  stgLabel: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   stgLabelMuted: { color: colors.textMuted, fontWeight: '600' },
-  stgNow: { marginTop: 1, fontSize: 12.5, fontWeight: '600', color: accentText },
+  stgNow: { marginTop: 1, fontSize: 12.5, fontWeight: '500', color: accentText },
   stgHint: { marginTop: 8, marginHorizontal: 4, fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
-  stgBtn: { height: 38, paddingHorizontal: 18, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-  stgBtnText: { fontSize: 13.5, fontWeight: '800', color: '#ffffff' },
-  stgLink: { alignSelf: 'flex-start', marginBottom: 4, fontSize: 13.5, fontWeight: '700', color: accentText },
-  ppRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
-  ppTile: { flex: 1, alignItems: 'center', gap: 12, paddingVertical: 22, borderRadius: 26, backgroundColor: isDark ? colors.surface : '#f5f5f8' },
-  ppIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-  ppTileText: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-  ppSkip: { height: 52, marginTop: 8, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  ppSkipText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textSecondary },
-  reminderBtn: { height: 54, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-  reminderBtnText: { fontSize: fontSize.sm + 1, fontWeight: '800', color: colors.accent },
+  finishBar: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: isDark ? colors.bg : '#f7f7f9', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: isDark ? colors.border : '#e8e8ee' },
+  finishBtn: { height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  finishBtnText: { fontSize: 15, fontWeight: '600', color: '#ffffff' },
+  stgBtn: { height: 40, paddingHorizontal: 18, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  stgBtnText: { fontSize: 13.5, fontWeight: '600', color: '#ffffff' },
+  stgLink: { alignSelf: 'flex-start', marginBottom: 4, fontSize: 13.5, fontWeight: '600', color: accentText },
+  ppRow: { gap: 10, marginTop: 4 },
+  ppTile: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 16, ...hair },
+  ppTilePrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
+  ppTileText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
+  ppSkip: { height: 52, marginTop: 8, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  ppSkipText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textSecondary },
+  reminderBtn: { height: 54, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
+  reminderBtnText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: accentText },
   });
 }

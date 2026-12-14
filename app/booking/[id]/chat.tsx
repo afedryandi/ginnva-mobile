@@ -13,6 +13,10 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { SheetModal, SheetButton, SheetTextInput } from '@/components/ui/SheetModal';
 import { AutoGrowTextInput } from '@/components/ui/AutoGrowTextInput';
 import { darkColors, spacing } from '@/constants/theme';
+// SDK 54 memindahkan API lama expo-file-system (downloadAsync, cacheDirectory) ke submodul /legacy, sama seperti layar galeri pelanggan.
+import * as FileSystem from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library';
+import { hapticSuccess, hapticError } from '@/lib/haptics';
 import { apiFetch, ApiError } from '@/lib/api';
 import { maybePromptAppReview } from '@/lib/app-review';
 import { useKeyboardLift } from '@/lib/use-keyboard-lift';
@@ -118,7 +122,7 @@ function formatDateTime(dateString: string): string {
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
-// Customer lihat progress instalasi mobilnya di sini + bisa chat dengan
+// Customer lihat progress pengerjaan mobilnya di sini + bisa chat dengan
 // admin toko. Update tahap & foto hanya bisa dikirim admin (lihat
 // app/staff/bookings/[id].tsx) — customer di sini read-only untuk progress,
 // hanya bisa kirim pesan teks.
@@ -153,6 +157,38 @@ export default function CustomerBookingChatScreen() {
   // terangkat dua kali: kolom pesan tidak melayang jauh di atas keyboard di perangkat yang jendelanya sudah mengecil sendiri.
   const { lift: chatLift, onBoxLayout: onChatBoxLayout } = useKeyboardLift();
   const [viewerImage, setViewerImage] = useState<string | null>(null);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+
+  // Simpan foto dari chat ke galeri perangkat (2026-11-27): pelanggan berhak menyimpan foto hasil pengerjaan yang dikirim tim Ginnva.
+  // writeOnly: true supaya hanya izin tulis yang diminta (tanpa akses baca galeri), sama seperti layar galeri pelanggan.
+  const handleSavePhoto = async () => {
+    if (!viewerImage || savingPhoto) return;
+    setSavingPhoto(true);
+    try {
+      const { status } = await MediaLibrary.requestPermissionsAsync(true);
+      if (status !== 'granted') {
+        hapticError();
+        Alert.alert('Butuh Izin', 'Aktifkan izin akses galeri di Pengaturan untuk menyimpan foto.', [
+          { text: 'Batal', style: 'cancel' },
+          { text: 'Buka Pengaturan', onPress: () => Linking.openSettings() },
+        ]);
+        return;
+      }
+
+      const ext = viewerImage.split('.').pop()?.split('?')[0] || 'jpg';
+      const localUri = `${FileSystem.cacheDirectory}ginnva-chat-${Date.now()}.${ext}`;
+      const { uri } = await FileSystem.downloadAsync(viewerImage, localUri);
+      await MediaLibrary.saveToLibraryAsync(uri);
+
+      hapticSuccess();
+      Alert.alert('Berhasil', 'Foto disimpan ke galeri perangkatmu.');
+    } catch {
+      hapticError();
+      Alert.alert('Gagal', 'Foto gagal disimpan. Periksa koneksi internetmu.');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
   // Beberapa foto tahap diambil staff dalam posisi HP portrait padahal
   // objeknya landscape (mis. bodi mobil) — tombol flip ini biarkan customer
   // memutar tampilan foto di lightbox tanpa perlu edit file aslinya.
@@ -358,7 +394,7 @@ export default function CustomerBookingChatScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
           </Pressable>
         ) : null}
-        <Text style={styles.topTitle} numberOfLines={1}>Progress Instalasi</Text>
+        <Text style={styles.topTitle} numberOfLines={1}>Progress Pengerjaan</Text>
       </View>
     </>
   );
@@ -443,7 +479,7 @@ export default function CustomerBookingChatScreen() {
         <Pressable style={styles.reviewBanner} onPress={() => setReviewModalOpen(true)}>
           <Ionicons name="star" size={20} color={colors.gold} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.reviewBannerTitle}>Instalasi selesai! Puas dengan layanan kami?</Text>
+            <Text style={styles.reviewBannerTitle}>Pengerjaan selesai! Puas dengan layanan kami?</Text>
             <Text style={styles.reviewBannerSubtitle}>Beri ulasan untuk {store?.name ?? 'toko'}</Text>
           </View>
           <Pressable
@@ -528,8 +564,8 @@ export default function CustomerBookingChatScreen() {
             {bookingStatus === 'cancelled'
               ? 'Booking ini sudah dibatalkan.'
               : bookingStatus === 'confirmed'
-                ? 'Bookingmu sudah dikonfirmasi. Progress instalasi akan muncul di sini begitu pengerjaan dimulai.'
-                : 'Bookingmu sedang menunggu konfirmasi toko. Progress instalasi akan muncul di sini begitu toko mengonfirmasi jadwalmu.'}
+                ? 'Bookingmu sudah dikonfirmasi. Progress pengerjaan akan muncul di sini begitu pengerjaan dimulai.'
+                : 'Bookingmu sedang menunggu konfirmasi toko. Progress pengerjaan akan muncul di sini begitu toko mengonfirmasi jadwalmu.'}
           </Text>
         </View>
       )}
@@ -627,6 +663,9 @@ export default function CustomerBookingChatScreen() {
               <Ionicons name="phone-landscape-outline" size={22} color="#ffffff" />
             </Pressable>
           )}
+          <Pressable style={styles.viewerSaveBtn} onPress={handleSavePhoto} disabled={savingPhoto} accessibilityRole="button" accessibilityLabel="Simpan foto ke galeri" accessibilityState={{ busy: savingPhoto }}>
+            {savingPhoto ? <ActivityIndicator size="small" color="#ffffff" /> : <Ionicons name="download-outline" size={22} color="#ffffff" />}
+          </Pressable>
           <Pressable style={styles.viewerCloseBtn} onPress={() => setViewerImage(null)} accessibilityRole="button" accessibilityLabel="Tutup foto">
             <Ionicons name="close" size={26} color="#ffffff" />
           </Pressable>
@@ -729,7 +768,7 @@ function MessageBubble({
   const isCustomer = message.sender_type === 'customer';
 
   // Update tahap sekarang tampil sebagai kartu milestone (bukan pill kecil
-  // mengambang) — supaya progress instalasi terasa seperti pencapaian
+  // mengambang) — supaya progress pengerjaan terasa seperti pencapaian
   // nyata, konsisten dengan kartu progress di atas kolom chat, bukan
   // menyatu jadi pesan chat biasa yang gampang kelewat di scroll.
   if (message.type === 'stage') {
@@ -905,6 +944,7 @@ function createStyles(colors: typeof darkColors) {
     viewerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
     viewerImage: { width: '100%', height: '80%' },
     viewerCloseBtn: { position: 'absolute', top: 48, right: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+    viewerSaveBtn: { position: 'absolute', top: 48, left: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
     viewerRotateBtn: { position: 'absolute', top: 48, right: 72, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
 
     inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 24, paddingTop: 10, backgroundColor: colors.bg },

@@ -14,7 +14,6 @@ import { StatusBar } from 'expo-status-bar';
 import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
-import { useStaffAuth } from '@/lib/staff-auth-context';
 
 interface SpkListItem {
   id: number;
@@ -54,10 +53,6 @@ export default function SpkListScreen() {
   const { theme, colors } = useAppTheme();
   const isDark = theme === 'dark';
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  // SPK baru boleh dibuat installer, leader installer, dan atasannya (sesi lama tanpa flag: tebak dari nama role).
-  const { staff } = useStaffAuth();
-  const canCreateSpk = staff?.can_create_spk
-    ?? ['super_admin', 'direksi', 'store_manager', 'installer_leader', 'installer'].includes(staff?.role ?? '');
 
   const [spks, setSpks] = useState<SpkListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -113,7 +108,6 @@ export default function SpkListScreen() {
     setRefreshing(false);
   }, [fetchSpks]);
 
-  const goToCreate = () => router.push('/staff/spks/create' as never);
 
   const subtitle = loading || error ? '' : spks.length === 0 ? 'Belum ada SPK' : `${total} SPK`;
 
@@ -123,14 +117,9 @@ export default function SpkListScreen() {
 
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={2}>Surat Perintah Kerja</Text>
+          <Text style={styles.title} numberOfLines={2}>Surat perintah kerja</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
-        {canCreateSpk ? (
-          <PressableScale onPress={goToCreate} style={styles.addButton} accessibilityRole="button" accessibilityLabel="Buat SPK baru">
-            <Ionicons name="add" size={26} color="#ffffff" />
-          </PressableScale>
-        ) : null}
       </View>
 
       {loading ? (
@@ -143,7 +132,7 @@ export default function SpkListScreen() {
           <Text style={styles.emptyTitle}>Daftar belum termuat</Text>
           <Text style={styles.centerStateText}>{error}</Text>
           <Pressable style={styles.retryBtn} onPress={onRefresh} accessibilityRole="button">
-            <Text style={styles.retryBtnText}>Coba Lagi</Text>
+            <Text style={styles.retryBtnText}>Coba lagi</Text>
           </Pressable>
         </View>
       ) : spks.length === 0 ? (
@@ -153,16 +142,8 @@ export default function SpkListScreen() {
           </View>
           <Text style={styles.emptyTitle}>Belum ada SPK</Text>
           <Text style={styles.centerStateText}>
-            {canCreateSpk
-              ? 'Buat SPK untuk mulai inspeksi kendaraan pelanggan di lapangan.'
-              : 'SPK untuk booking yang ditugaskan akan muncul di sini.'}
+            SPK dibuat dari detail booking saat mobil diterima (menu Aksi, Lembar Penerimaan).
           </Text>
-          {canCreateSpk ? (
-            <PressableScale style={styles.emptyCta} onPress={goToCreate} accessibilityRole="button">
-              <Ionicons name="add" size={20} color="#ffffff" />
-              <Text style={styles.emptyCtaText}>Buat SPK Baru</Text>
-            </PressableScale>
-          ) : null}
         </View>
       ) : (
         <FlatList
@@ -191,12 +172,9 @@ export default function SpkListScreen() {
                     <View style={styles.plate}>
                       <Text style={styles.plateText} numberOfLines={1}>{item.vehicle_plate || 'Tanpa plat'}</Text>
                     </View>
-                    <View style={[styles.statusPill, checkedIn ? styles.statusDone : styles.statusPending]}>
-                      <View style={[styles.statusDot, { backgroundColor: checkedIn ? colors.success : colors.textMuted }]} />
-                      <Text style={[styles.statusText, { color: checkedIn ? colors.success : colors.textSecondary }]} numberOfLines={1}>
-                        {checkedIn ? `Check-in ${formatCheckIn(item.checked_in_at as string)}` : 'Belum check-in'}
-                      </Text>
-                    </View>
+                    <Text style={[styles.statusText, { color: checkedIn ? colors.success : colors.textMuted }]} numberOfLines={1}>
+                      {checkedIn ? `Check-in ${formatCheckIn(item.checked_in_at as string)}` : 'Belum check-in'}
+                    </Text>
                   </View>
 
                   <View style={styles.cardBody}>
@@ -208,7 +186,6 @@ export default function SpkListScreen() {
 
                   <View style={styles.cardFoot}>
                     <View style={styles.footLeft}>
-                      <Ionicons name="location-outline" size={15} color={colors.textMuted} />
                       <Text style={styles.footText} numberOfLines={1}>{item.store?.name ?? 'Toko tidak diketahui'}</Text>
                     </View>
                     <Text style={styles.footText}>{formatCreated(item.created_at)}</Text>
@@ -226,59 +203,39 @@ export default function SpkListScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda dan Notifikasi: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: 20, paddingTop: spacing.md, paddingBottom: spacing.md },
     headerText: { flex: 1, gap: 4 },
-    title: { fontSize: 30, fontWeight: '800', letterSpacing: -1, lineHeight: 34, color: colors.textPrimary },
-    subtitle: { fontSize: 14, fontWeight: '500', color: colors.textMuted },
-    addButton: {
-      width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.28, shadowRadius: 16, elevation: 4,
-    },
+    title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, lineHeight: 34, color: colors.textPrimary },
+    subtitle: { fontSize: 14, fontWeight: '400', color: colors.textMuted },
 
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: {
-      width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs,
-      backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow,
-    },
-    emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
-    emptyCta: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 52, paddingHorizontal: spacing.lg, borderRadius: radius.pill, marginTop: spacing.sm,
-      backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.28, shadowRadius: 16, elevation: 4,
-    },
-    emptyCtaText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.base },
-    retryBtn: { marginTop: spacing.xs, height: 46, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    retryBtnText: { color: colors.textPrimary, fontWeight: '700', fontSize: fontSize.sm },
+    emptyIconWrap: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs, ...hair },
+    emptyTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
+    retryBtn: { marginTop: spacing.xs, height: 48, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 16, ...hair },
+    retryBtnText: { color: colors.textPrimary, fontWeight: '600', fontSize: fontSize.sm },
 
     listContent: { paddingHorizontal: 20, paddingBottom: NAV_CLEARANCE, gap: 12 },
-    card: { gap: 12, padding: 16, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    card: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, ...hair },
     cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
     plate: { flexShrink: 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1.5, borderColor: colors.textSecondary },
-    plateText: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statusPill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    statusDone: { backgroundColor: colors.successBg },
-    statusPending: { backgroundColor: chip },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
+    plateText: { fontSize: 13, fontWeight: '700', letterSpacing: 1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statusText: { flexShrink: 1, fontSize: 13, fontWeight: '500' },
 
     cardBody: { gap: 2 },
-    customer: { fontSize: fontSize.base + 1, fontWeight: '700', color: colors.textPrimary },
+    customer: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
     numbers: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
-    cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: 12, borderTopWidth: 1, borderTopColor: line },
-    footLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-    footText: { flexShrink: 1, fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+    cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    footLeft: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+    footText: { flexShrink: 1, fontSize: 13, fontWeight: '400', color: colors.textMuted },
   });
 }

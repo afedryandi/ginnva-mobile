@@ -109,7 +109,8 @@ export default function StaffAttendanceScreen() {
   const { theme, colors } = useAppTheme();
   const { staff } = useStaffAuth();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const isDark = theme === 'dark';
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   // Selfie absen yang sedang dibuka di penampil layar penuh (cubit untuk memperbesar).
   const [viewerUri, setViewerUri] = useState<string | null>(null);
 
@@ -313,6 +314,8 @@ export default function StaffAttendanceScreen() {
     } catch (err) {
       reportAttendanceFailure({ action: 'clock_in', stage, ...failureFromStage(stage, err) });
       Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Terjadi kesalahan, coba lagi.');
+      // Sinyal putus setelah server sempat mencatat: muat ulang supaya layar menunjukkan keadaan sebenarnya, bukan tombol absen yang masih aktif.
+      if (stage === 'sending') loadToday();
     } finally {
       busyRef.current = false;
       setPhase(null);
@@ -362,6 +365,7 @@ export default function StaffAttendanceScreen() {
     } catch (err) {
       reportAttendanceFailure({ action: 'clock_out', stage, ...failureFromStage(stage, err) });
       Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Terjadi kesalahan, coba lagi.');
+      if (stage === 'sending') loadToday();
     } finally {
       busyRef.current = false;
       setPhase(null);
@@ -391,7 +395,7 @@ export default function StaffAttendanceScreen() {
     if (!store) {
       return (
         <View style={styles.noStoreBox}>
-          <Ionicons name="alert-circle" size={20} color="#ffffff" />
+          <Ionicons name="alert-circle-outline" size={20} color={colors.warning} />
           <T style={styles.noStoreText}>Akun ini belum terhubung ke toko mana pun. Hubungi admin.</T>
         </View>
       );
@@ -412,12 +416,12 @@ export default function StaffAttendanceScreen() {
         >
           {submitting ? (
             <>
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color="#ffffff" />
               <T style={styles.primaryButtonText}>{phase === 'locating' ? 'Mencari lokasi…' : phase === 'camera' ? 'Membuka kamera…' : 'Mengirim…'}</T>
             </>
           ) : (
             <>
-              <Ionicons name="log-in" size={24} color={colors.accent} />
+              <Ionicons name="log-in-outline" size={24} color="#ffffff" />
               <T style={styles.primaryButtonText}>Absen Masuk</T>
             </>
           )}
@@ -435,12 +439,12 @@ export default function StaffAttendanceScreen() {
         >
           {submitting ? (
             <>
-              <ActivityIndicator color={colors.accent} />
+              <ActivityIndicator color="#ffffff" />
               <T style={styles.primaryButtonText}>{phase === 'locating' ? 'Mencari lokasi…' : phase === 'camera' ? 'Membuka kamera…' : 'Mengirim…'}</T>
             </>
           ) : (
             <>
-              <Ionicons name="log-out" size={24} color={colors.accent} />
+              <Ionicons name="log-out-outline" size={24} color="#ffffff" />
               <T style={styles.primaryButtonText}>Absen Keluar</T>
             </>
           )}
@@ -487,10 +491,10 @@ export default function StaffAttendanceScreen() {
   }
 
   const quickLinks: { key: string; icon: React.ComponentProps<typeof Ionicons>['name']; label: string; hint: string; route: string; color: string }[] = [
-    { key: 'leave', icon: 'calendar', label: 'Izin & Cuti', hint: 'Izin, sakit, cuti', route: '/staff/attendance/leave', color: '#3b82f6' },
-    { key: 'correction', icon: 'create', label: 'Koreksi Absen', hint: 'Lupa atau salah jam', route: '/staff/attendance/correction', color: '#f59e0b' },
-    ...(staff?.has_overtime ? [{ key: 'overtime', icon: 'moon' as const, label: 'Lembur', hint: 'Ajukan sebelum mulai', route: '/staff/attendance/overtime', color: '#8b5cf6' }] : []),
-    { key: 'field-duty', icon: 'navigate', label: 'Dinas Luar', hint: 'Kegiatan di luar toko', route: '/staff/attendance/field-duty', color: '#10b981' },
+    { key: 'leave', icon: 'calendar-outline', label: 'Izin & Cuti', hint: 'Izin, sakit, cuti', route: '/staff/attendance/leave', color: '#3b82f6' },
+    { key: 'correction', icon: 'create-outline', label: 'Koreksi Absen', hint: 'Lupa atau salah jam', route: '/staff/attendance/correction', color: '#f59e0b' },
+    ...(staff?.has_overtime ? [{ key: 'overtime', icon: 'moon-outline' as const, label: 'Lembur', hint: 'Ajukan sebelum mulai', route: '/staff/attendance/overtime', color: '#8b5cf6' }] : []),
+    { key: 'field-duty', icon: 'navigate-outline', label: 'Dinas Luar', hint: 'Kegiatan di luar toko', route: '/staff/attendance/field-duty', color: '#10b981' },
   ];
 
   const clockText = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -519,26 +523,26 @@ export default function StaffAttendanceScreen() {
               </View>
             ) : null}
 
-            {/* Kartu utama: jam hidup, status, tombol absen, lalu jam masuk dan keluar hari ini. */}
+            {/* Kartu utama: tanggal dan status, jam hidup, tombol absen, lalu jam masuk dan keluar hari ini. */}
             <View style={styles.hero}>
-              <View style={styles.heroBlobA} />
-              <View style={styles.heroBlobB} />
-
               <View style={styles.heroTop}>
-                <View style={styles.heroPill}>
-                  <View style={styles.heroDot} />
-                  <T style={styles.heroPillText} numberOfLines={1}>{todayStatus.label}</T>
+                <T style={styles.heroDate}>{dateText}</T>
+                <View style={[styles.heroPill, { backgroundColor: toneBg(todayStatus.tone) }]}>
+                  <View style={[styles.heroDot, { backgroundColor: toneColor(todayStatus.tone) }]} />
+                  <T style={[styles.heroPillText, { color: toneColor(todayStatus.tone) }]} numberOfLines={1}>{todayStatus.label}</T>
                 </View>
               </View>
 
-              <T style={styles.heroClock}>{clockText}</T>
-              <T style={styles.heroDate}>{dateText}</T>
+              <View style={styles.heroClockRow}>
+                <T style={styles.heroClock}>{clockText}</T>
+                <T style={styles.heroZone}>WIB</T>
+              </View>
 
               <View style={styles.heroAction}>{renderPrimaryButton()}</View>
 
               {overtimeToday.map((o) => (
                 <View key={o.id} style={styles.heroNote}>
-                  <Ionicons name={o.status === 'approved' ? 'moon' : 'moon-outline'} size={14} color="#ffffff" />
+                  <Ionicons name={o.status === 'approved' ? 'moon' : 'moon-outline'} size={14} color={colors.textSecondary} />
                   <T style={styles.heroNoteText}>
                     Lembur {o.status === 'approved' ? 'disetujui' : 'menunggu persetujuan'}: {formatTime(o.starts_at)}–{formatTime(o.ends_at)}
                   </T>
@@ -574,13 +578,11 @@ export default function StaffAttendanceScreen() {
                 <View style={styles.heroChips}>
                   {today && today.late_minutes > 0 ? (
                     <View style={styles.heroChip}>
-                      <Ionicons name="time" size={13} color="#ffffff" />
                       <T style={styles.heroChipText}>Telat {today.late_minutes} menit</T>
                     </View>
                   ) : null}
                   {today && today.early_leave_minutes > 0 ? (
                     <View style={styles.heroChip}>
-                      <Ionicons name="time" size={13} color="#ffffff" />
                       <T style={styles.heroChipText}>Pulang cepat {today.early_leave_minutes} menit</T>
                     </View>
                   ) : null}
@@ -590,9 +592,7 @@ export default function StaffAttendanceScreen() {
 
             {store ? (
               <View style={styles.locationCard}>
-                <View style={styles.locationIcon}>
-                  <Ionicons name="location" size={18} color={colors.accent} />
-                </View>
+                <Ionicons name="location-outline" size={22} color={colors.textSecondary} />
                 <View style={styles.locationBody}>
                   <T style={styles.locationName} numberOfLines={1}>{store.name}</T>
                   {checkedDistance !== null ? (
@@ -604,29 +604,28 @@ export default function StaffAttendanceScreen() {
                   )}
                 </View>
                 {showDistanceCheck ? (
-                  <Pressable style={({ pressed }) => [styles.distanceButton, pressed && styles.pressed]} onPress={handleCheckDistance} disabled={checkingDistance} accessibilityRole="button" accessibilityLabel="Cek jarak ke toko">
+                  <Pressable style={({ pressed }) => [styles.distanceButton, pressed && styles.pressed]} onPress={handleCheckDistance} disabled={checkingDistance} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cek jarak ke toko">
                     {checkingDistance ? <ActivityIndicator size="small" color={colors.accent} /> : <T style={styles.distanceButtonText}>Cek jarak</T>}
                   </Pressable>
                 ) : null}
               </View>
             ) : null}
 
-            <View style={styles.quickGrid}>
-              {quickLinks.map((link) => (
+            <View style={styles.quickList}>
+              {quickLinks.map((link, i) => (
                 <Pressable
                   key={link.key}
-                  style={({ pressed }) => [styles.quickTile, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.quickRow, i > 0 && styles.quickRowDivider, pressed && styles.rowPressed]}
                   onPress={() => router.push(link.route as never)}
                   accessibilityRole="button"
                   accessibilityLabel={link.label}
                 >
-                  <View style={[styles.quickIcon, { backgroundColor: `${link.color}26` }]}>
-                    <Ionicons name={link.icon} size={22} color={link.color} />
-                  </View>
+                  <Ionicons name={link.icon} size={22} color={colors.textSecondary} />
                   <View style={styles.quickText}>
                     <T style={styles.quickLabel} numberOfLines={1}>{link.label}</T>
                     <T style={styles.quickHint} numberOfLines={1}>{link.hint}</T>
                   </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                 </Pressable>
               ))}
             </View>
@@ -658,11 +657,8 @@ export default function StaffAttendanceScreen() {
                 { label: 'Izin/Cuti', value: monthStats.leave, color: '#3b82f6' },
               ].map((stat) => (
                 <View key={stat.label} style={styles.statItem}>
-                  <T style={[styles.statValue, stat.value > 0 && stat.color !== colors.success && stat.label !== 'Izin/Cuti' ? { color: stat.color } : null]}>{stat.value}</T>
-                  <View style={styles.statLabelRow}>
-                    <View style={[styles.statDot, { backgroundColor: stat.color }]} />
-                    <T style={styles.statLabel} numberOfLines={1}>{stat.label}</T>
-                  </View>
+                  <T style={[styles.statValue, stat.value > 0 && (stat.label === 'Alpha' || stat.label.startsWith('Telat')) ? { color: stat.color } : null]}>{stat.value}</T>
+                  <T style={styles.statLabel} numberOfLines={1}>{stat.label}</T>
                 </View>
               ))}
             </View>
@@ -678,17 +674,19 @@ export default function StaffAttendanceScreen() {
 
             return (
               <View style={styles.historyRow}>
-                <View style={[styles.dateBox, { backgroundColor: toneBg(dayTone) }]}>
-                  <T style={[styles.dateDay, { color: toneColor(dayTone) }]}>{String(dayDate.getDate()).padStart(2, '0')}</T>
-                  <T style={[styles.dateWeekday, { color: toneColor(dayTone) }]}>{dayDate.toLocaleDateString('id-ID', { weekday: 'short' })}</T>
+                <View style={styles.dateBox}>
+                  <T style={styles.dateDay}>{String(dayDate.getDate()).padStart(2, '0')}</T>
+                  <T style={styles.dateWeekday}>{dayDate.toLocaleDateString('id-ID', { weekday: 'short' })}</T>
                 </View>
                 <View style={styles.historyBody}>
                   <T style={styles.historyTimes}>{row.label ?? kindLabel}</T>
-                  <View style={styles.chipRow}>
-                    <View style={[styles.chip, { backgroundColor: toneBg(dayTone) }]}>
-                      <T style={[styles.chipText, { color: toneColor(dayTone) }]}>{kindLabel}</T>
+                  {row.kind === 'libur' ? (
+                    <View style={styles.chipRow}>
+                      <View style={[styles.chip, { backgroundColor: toneBg(dayTone) }]}>
+                        <T style={[styles.chipText, { color: toneColor(dayTone) }]}>{kindLabel}</T>
+                      </View>
                     </View>
-                  </View>
+                  ) : null}
                 </View>
               </View>
             );
@@ -698,8 +696,7 @@ export default function StaffAttendanceScreen() {
           const fix = needsCorrection(item);
           const chips = rowChips(item);
           const d = new Date(item.date);
-          const tone = rowTone(chips);
-
+          
           return (
             <Pressable
               style={({ pressed }) => [styles.historyRow, fix && pressed && styles.pressed]}
@@ -708,9 +705,9 @@ export default function StaffAttendanceScreen() {
               accessibilityRole={fix ? 'button' : undefined}
               accessibilityLabel={fix ? `Ajukan koreksi absensi ${formatDate(item.date)}` : undefined}
             >
-              <View style={[styles.dateBox, { backgroundColor: toneBg(tone) }]}>
-                <T style={[styles.dateDay, { color: toneColor(tone) }]}>{String(d.getDate()).padStart(2, '0')}</T>
-                <T style={[styles.dateWeekday, { color: toneColor(tone) }]}>{d.toLocaleDateString('id-ID', { weekday: 'short' })}</T>
+              <View style={styles.dateBox}>
+                <T style={styles.dateDay}>{String(d.getDate()).padStart(2, '0')}</T>
+                <T style={styles.dateWeekday}>{d.toLocaleDateString('id-ID', { weekday: 'short' })}</T>
               </View>
               <View style={styles.historyBody}>
                 <T style={styles.historyTimes}>
@@ -797,101 +794,98 @@ function rowChips(item: AttendanceRecord): { label: string; tone: Tone }[] {
   return chips;
 }
 
-function createStyles(colors: typeof darkColors) {
-  const onHero = 'rgba(255,255,255,0.18)';
+function createStyles(colors: typeof darkColors, isDark: boolean) {
+  // Sama dengan Beranda staf: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan aplikasi di mode gelap.
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
+  const card = isDark ? colors.surface : '#ffffff';
+  const line = isDark ? colors.border : '#e8e8ee';
+  const chipBg = isDark ? colors.surfaceElevated : '#f0f0f4';
 
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg },
+    container: { flex: 1, backgroundColor: screenBg },
     pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-    listContent: { paddingHorizontal: spacing.md, paddingBottom: NAV_CLEARANCE },
-    headerBlock: { gap: spacing.md, marginBottom: spacing.xs },
-    screenTitle: { fontSize: 30, fontWeight: '900', letterSpacing: -0.8, color: colors.textPrimary, paddingTop: spacing.sm },
-    errorBox: { backgroundColor: colors.dangerBg, borderRadius: radius.lg, padding: spacing.md },
+    rowPressed: { backgroundColor: chipBg },
+    listContent: { paddingHorizontal: 20, paddingBottom: NAV_CLEARANCE },
+    headerBlock: { gap: 16, marginBottom: spacing.xs },
+    screenTitle: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6, color: colors.textPrimary, paddingTop: spacing.md },
+    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 16, padding: spacing.md },
     errorText: { color: colors.danger, fontSize: fontSize.sm, fontWeight: '600' },
 
-    // Kartu utama berwarna merek: jam besar, status, tombol putih besar.
-    hero: { backgroundColor: colors.accent, borderRadius: 32, padding: spacing.lg, gap: spacing.xs, overflow: 'hidden' },
-    heroBlobA: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.10)', top: -90, right: -60 },
-    heroBlobB: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.07)', bottom: 40, left: -60 },
-    heroTop: { flexDirection: 'row' },
-    heroPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: onHero, paddingHorizontal: spacing.sm + 2, paddingVertical: 6, borderRadius: radius.pill, flexShrink: 1 },
-    heroDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#ffffff' },
-    heroPillText: { color: '#ffffff', fontSize: 12, fontWeight: '800', flexShrink: 1 },
-    heroClock: { color: '#ffffff', fontSize: 64, fontWeight: '900', letterSpacing: -2.5, lineHeight: 72, fontVariant: ['tabular-nums'], marginTop: spacing.sm },
-    heroDate: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.sm, fontWeight: '600', textTransform: 'capitalize', marginBottom: spacing.sm },
-    heroAction: { marginBottom: spacing.xs },
+    // Kartu utama: putih berbatas tipis, jam besar tetapi tenang, tombol absen satu-satunya blok merah penuh.
+    hero: { backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, padding: 20, gap: 16 },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    heroDate: { fontSize: 14, fontWeight: '500', color: colors.textSecondary, textTransform: 'capitalize' },
+    heroPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, flexShrink: 1 },
+    heroDot: { width: 6, height: 6, borderRadius: 3 },
+    heroPillText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+    heroClockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    heroClock: { color: colors.textPrimary, fontSize: 48, lineHeight: 54, fontWeight: '700', letterSpacing: -1.8, fontVariant: ['tabular-nums'] },
+    heroZone: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    heroAction: {},
     heroNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    heroNoteText: { flex: 1, color: '#ffffff', fontSize: fontSize.xs, fontWeight: '700', fontVariant: ['tabular-nums'] },
-    heroTimes: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-    heroTimeTile: { flex: 1, backgroundColor: onHero, borderRadius: 20, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md, gap: 2 },
-    heroTimeLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+    heroNoteText: { flex: 1, color: colors.textSecondary, fontSize: 13, fontWeight: '500', fontVariant: ['tabular-nums'] },
+    heroTimes: { flexDirection: 'row', gap: spacing.sm, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    heroTimeTile: { flex: 1, gap: 2 },
+    heroTimeLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
     heroTimeValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
-    heroTimeValue: { color: '#ffffff', fontSize: 26, fontWeight: '900', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-    selfieThumb: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#ffffff' },
+    heroTimeValue: { color: colors.textPrimary, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    selfieThumb: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: line },
     viewerBackdrop: { flex: 1, backgroundColor: '#000000' },
     viewerStage: { flex: 1 },
     viewerBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', paddingHorizontal: 16 },
     viewerBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
-    heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
-    heroChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: onHero, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
-    heroChipText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+    heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    heroChip: { backgroundColor: colors.warningBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+    heroChipText: { color: colors.warning, fontSize: 12, fontWeight: '700' },
 
     primaryButton: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
-      backgroundColor: '#ffffff', borderRadius: radius.pill, minHeight: 58,
+      backgroundColor: colors.accent, borderRadius: 18, minHeight: 54,
     },
     primaryButtonOut: {},
     primaryButtonDisabled: { opacity: 0.7 },
-    primaryButtonText: { color: colors.accent, fontSize: fontSize.base + 1, fontWeight: '900' },
-    noStoreBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: onHero, borderRadius: 20, padding: spacing.sm + 2 },
-    noStoreText: { flex: 1, fontSize: fontSize.xs, fontWeight: '700', color: '#ffffff' },
+    primaryButtonText: { color: '#ffffff', fontSize: fontSize.base, fontWeight: '700' },
+    noStoreBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.warningBg, borderRadius: 16, padding: spacing.sm + 4 },
+    noStoreText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.warning },
 
-    locationCard: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-      backgroundColor: colors.surface, borderRadius: 24, padding: spacing.sm + 2,
-    },
-    locationIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    locationCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: line, paddingVertical: 14, paddingHorizontal: 16 },
     locationBody: { flex: 1, gap: 1 },
-    locationName: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
-    locationSub: { fontSize: 12, color: colors.textSecondary },
-    distanceButton: { minHeight: 36, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    distanceButtonText: { fontSize: 12, fontWeight: '800', color: colors.accent },
+    locationName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+    locationSub: { fontSize: 13, color: colors.textSecondary },
+    distanceButton: { minHeight: 36, justifyContent: 'center' },
+    distanceButtonText: { fontSize: 14, fontWeight: '600', color: colors.accent },
 
-    // Menu 2x2: ikon berwarna beda supaya cepat dikenali.
-    quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    quickTile: { width: '48.5%', flexGrow: 1, maxWidth: '49%', backgroundColor: colors.surface, borderRadius: 24, padding: spacing.md, gap: spacing.sm },
-    quickIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-    quickText: { gap: 1 },
-    quickLabel: { fontSize: fontSize.base, fontWeight: '800', color: colors.textPrimary },
-    quickHint: { fontSize: 12, color: colors.textSecondary },
+    // Menu pengajuan sebagai daftar baris dalam satu kartu: ikon polos satu warna, bukan empat kotak berwarna.
+    quickList: { backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: line, overflow: 'hidden' },
+    quickRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, paddingVertical: 10 },
+    quickRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    quickText: { flex: 1, gap: 1 },
+    quickLabel: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+    quickHint: { fontSize: 13, color: colors.textSecondary },
 
-    historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm },
-    sectionTitle: { fontSize: fontSize.xl, fontWeight: '900', letterSpacing: -0.4, color: colors.textPrimary },
-    monthPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 4 },
+    historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md },
+    sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
+    monthPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, borderRadius: radius.pill, paddingHorizontal: 4 },
     monthNavButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
-    monthLabel: { fontSize: 13, fontWeight: '800', color: colors.textPrimary, textTransform: 'capitalize', paddingHorizontal: 2 },
+    monthLabel: { fontSize: 13, fontWeight: '600', color: colors.textPrimary, textTransform: 'capitalize', paddingHorizontal: 2 },
 
-    statsCard: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 24, paddingVertical: spacing.md, paddingHorizontal: spacing.xs },
-    statItem: { flex: 1, alignItems: 'center', gap: 4 },
-    statValue: { fontSize: 28, fontWeight: '900', letterSpacing: -0.8, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    statDot: { width: 7, height: 7, borderRadius: 4 },
-    statLabel: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+    statsCard: { flexDirection: 'row', backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: line, paddingVertical: 16, paddingHorizontal: spacing.xs },
+    statItem: { flex: 1, alignItems: 'center', gap: 2 },
+    statValue: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statLabel: { fontSize: 12, fontWeight: '500', color: colors.textSecondary },
 
-    historyRow: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm,
-      backgroundColor: colors.surface, borderRadius: 24, padding: spacing.sm + 2,
-    },
-    dateBox: { width: 52, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-    dateDay: { fontSize: fontSize.lg, fontWeight: '900', fontVariant: ['tabular-nums'] },
-    dateWeekday: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+    // Riwayat: baris datar bergaris tipis, bukan satu kartu abu per hari. Warna hanya ada di label status.
+    historyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
+    dateBox: { width: 44, alignItems: 'center', justifyContent: 'center' },
+    dateDay: { fontSize: 20, lineHeight: 24, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    dateWeekday: { fontSize: 12, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
     historyBody: { flex: 1, gap: 6 },
-    historyTimes: { fontSize: fontSize.base, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    historyTimes: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill },
-    chipText: { fontSize: 12, fontWeight: '800' },
-    fixButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: spacing.sm + 2, minHeight: 34, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    fixButtonText: { fontSize: 12, fontWeight: '800', color: colors.accent },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
+    chipText: { fontSize: 12, fontWeight: '700' },
+    fixButton: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 34 },
+    fixButtonText: { fontSize: 13, fontWeight: '600', color: colors.accent },
     emptyText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.lg },
   });
 }

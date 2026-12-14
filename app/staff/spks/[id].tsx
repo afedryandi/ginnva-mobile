@@ -6,6 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { AppText as Text, AppTextInput } from '@/components/ui/AppText';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { SpkFilmPartsCard } from '@/components/staff/SpkFilmPartsCard';
+import { SpkAddServicesCard, type SpkServicesInfo } from '@/components/staff/SpkAddServicesCard';
+import { SpkFailureCard } from '@/components/staff/SpkFailureCard';
+import { CollapsibleSection } from '@/components/staff/CollapsibleSection';
+import { SpkSharedMaterialsCard } from '@/components/staff/SpkSharedMaterialsCard';
 import { SkeletonCards } from '@/components/ui/Skeleton';
 import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
@@ -30,6 +35,8 @@ interface SpkDetail {
   vehicle_plate: string | null;
   vehicle_vin: string | null;
   vehicle_brand: string | null;
+  vehicle_model: string | null;
+  vehicle_variant: string | null;
   vehicle_year: string | null;
   vehicle_type: string | null;
   vehicle_km: number | null;
@@ -40,11 +47,24 @@ interface SpkDetail {
   notes: string | null;
   checklist_items: SpkChecklistItem[];
   damage_marks: DamageMark[];
-  booking: { booking_number: string } | null;
+  booking: { booking_number: string; installers?: { id: number; name: string }[] } | null;
+  booking_id?: number | null;
   installers?: { id: number; name: string }[];
   store_id?: number | null;
   // Memo barang yang dibuat dari SPK ini (alur Booking -> SPK -> Memo).
   material_memos?: { id: number; memo_number: string; flow?: string | null; request_status?: string | null }[];
+}
+
+// Lama pengerjaan booking yang terikat SPK ini; baru diketahui setelah kondisi kendaraan diperiksa, jadi bisa diatur dari SPK.
+interface DurationInfo {
+  days: number;
+  start_date: string | null;
+  end_date: string | null;
+  can_change: boolean;
+  // Sudah ditetapkan dari SPK? Sebelum itu pelanggan belum melihat angka hari (hanya perkiraan internal).
+  confirmed: boolean;
+  min: number;
+  max: number;
 }
 
 interface LinkableBooking {
@@ -56,9 +76,9 @@ interface LinkableBooking {
 type Category = 'pekerjaan' | 'extra_service' | 'perlengkapan';
 
 const CATEGORY_LABELS: Record<Category, string> = {
-  pekerjaan: 'Uraian Pekerjaan',
-  extra_service: 'Extra Services',
-  perlengkapan: 'Perlengkapan Kendaraan',
+  pekerjaan: 'Uraian pekerjaan',
+  extra_service: 'Extra services',
+  perlengkapan: 'Perlengkapan kendaraan',
 };
 
 const CATEGORY_ICONS: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
@@ -94,7 +114,7 @@ function splitDateTime(iso: string | null): { time: string; date: string } {
 }
 
 // Kolom isian berlabel: label kecil di atas, kotak lembut tanpa garis tepi, dan cincin merah tipis saat sedang diisi.
-function Field({ label, styles, focusColor, ...input }: { label: string; styles: ReturnType<typeof createStyles>; focusColor: string } & TextInputProps) {
+function Field({ label, styles, focusColor, locked, ...input }: { label: string; styles: ReturnType<typeof createStyles>; focusColor: string; locked?: boolean } & TextInputProps) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -104,7 +124,8 @@ function Field({ label, styles, focusColor, ...input }: { label: string; styles:
         {...input}
         onFocus={(e) => { setFocused(true); input.onFocus?.(e); }}
         onBlur={(e) => { setFocused(false); input.onBlur?.(e); }}
-        style={[styles.input, input.multiline && styles.textarea, focused && { borderColor: focusColor }]}
+        editable={!locked}
+        style={[styles.input, input.multiline && styles.textarea, focused && { borderColor: focusColor }, locked && { opacity: 0.55 }]}
       />
     </View>
   );
@@ -130,10 +151,14 @@ export default function SpkDetailScreen() {
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [vehicleVin, setVehicleVin] = useState('');
   const [vehicleBrand, setVehicleBrand] = useState('');
+  const [vehicleModel, setVehicleModel] = useState('');
+  const [vehicleVariant, setVehicleVariant] = useState('');
   const [vehicleYear, setVehicleYear] = useState('');
   const [vehicleType, setVehicleType] = useState<string | null>(null);
   const [vehicleKm, setVehicleKm] = useState('');
   const [fuelLevel, setFuelLevel] = useState<string | null>(null);
+  // Jenis tenaga dan kolom yang dibaca dari booking (Fase 0 rombakan alur): BBM untuk bensin, Battery untuk listrik, keduanya untuk hybrid atau bila belum diketahui.
+  const [vehicleInfo, setVehicleInfo] = useState<{ shows_fuel: boolean; shows_battery: boolean; locked: string[] }>({ shows_fuel: true, shows_battery: true, locked: [] });
   const [batteryNote, setBatteryNote] = useState('');
   const [notes, setNotes] = useState('');
   const [checklist, setChecklist] = useState<Record<Category, { label: string; is_checked: boolean }[]>>({
@@ -149,14 +174,27 @@ export default function SpkDetailScreen() {
   const [linkLoading, setLinkLoading] = useState(false);
   const [linkBookings, setLinkBookings] = useState<LinkableBooking[]>([]);
 
+  const [duration, setDuration] = useState<DurationInfo | null>(null);
+  const [durationDraft, setDurationDraft] = useState(1);
+  const [durationReason, setDurationReason] = useState('');
+  // Layanan booking yang boleh ditambah dari SPK; servicesVersion memuat ulang kartu Produk per Bagian setelah layanan bertambah.
+  const [services, setServices] = useState<SpkServicesInfo | null>(null);
+  const [servicesVersion, setServicesVersion] = useState(0);
+
   const fetchSpk = useCallback(() => {
-    return staffApiFetch<{ data: SpkDetail }>(`/api/staff/spks/${id}`)
+    return staffApiFetch<{ data: SpkDetail; duration?: DurationInfo | null; services?: SpkServicesInfo | null; vehicle?: { shows_fuel: boolean; shows_battery: boolean; locked: string[] } }>(`/api/staff/spks/${id}`)
       .then((res) => {
         const d = res.data;
+        setServices(res.services ?? null);
+        if (res.vehicle) setVehicleInfo(res.vehicle);
         setSpk(d);
+        setDuration(res.duration ?? null);
+        setDurationDraft(res.duration?.days ?? 1);
         setVehiclePlate(d.vehicle_plate ?? '');
         setVehicleVin(d.vehicle_vin ?? '');
         setVehicleBrand(d.vehicle_brand ?? '');
+        setVehicleModel(d.vehicle_model ?? '');
+        setVehicleVariant(d.vehicle_variant ?? '');
         setVehicleYear(d.vehicle_year ?? '');
         setVehicleType(d.vehicle_type);
         setVehicleKm(d.vehicle_km ? String(d.vehicle_km) : '');
@@ -186,14 +224,6 @@ export default function SpkDetailScreen() {
     }, [fetchSpk])
   );
 
-  const toggleItem = (category: Category, index: number) => {
-    hapticLight();
-    setChecklist((prev) => ({
-      ...prev,
-      [category]: prev[category].map((row, i) => (i === index ? { ...row, is_checked: !row.is_checked } : row)),
-    }));
-  };
-
   const buildPayload = (extra: Record<string, unknown> = {}) => {
     const checklistItems = (['pekerjaan', 'extra_service', 'perlengkapan'] as const).flatMap((category) =>
       checklist[category].map((row) => ({ category, label: row.label, is_checked: row.is_checked }))
@@ -206,6 +236,8 @@ export default function SpkDetailScreen() {
       vehicle_plate: vehiclePlate.trim() || null,
       vehicle_vin: vehicleVin.trim() || null,
       vehicle_brand: vehicleBrand.trim() || null,
+      vehicle_model: vehicleModel.trim() || null,
+      vehicle_variant: vehicleVariant.trim() || null,
       vehicle_year: vehicleYear.trim() || null,
       vehicle_type: vehicleType,
       vehicle_km: vehicleKm.trim() ? Number(vehicleKm) : null,
@@ -218,17 +250,59 @@ export default function SpkDetailScreen() {
     };
   };
 
-  const handleSave = async () => {
+  const handleSaveVin = async () => {
     if (saving) return;
     setSaving(true);
     try {
       await staffApiFetch(`/api/staff/spks/${id}`, { method: 'PUT', body: JSON.stringify(buildPayload()) });
       hapticSuccess();
-      Alert.alert('Berhasil', 'SPK berhasil disimpan.');
+      Alert.alert('Berhasil', 'No. Rangka disimpan.');
       fetchSpk();
     } catch (err) {
       hapticError();
-      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Gagal menyimpan SPK. Periksa koneksi internet.');
+      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Gagal menyimpan No. Rangka. Periksa koneksi internet.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const stepDuration = (delta: number) => {
+    if (!duration) return;
+    hapticLight();
+    setDurationDraft((d) => Math.min(duration.max, Math.max(duration.min, d + delta)));
+  };
+
+  const confirmDuration = () => {
+    if (saving || !duration || (durationDraft === duration.days && duration.confirmed)) return;
+    const firstTime = !duration.confirmed;
+    Alert.alert(
+      firstTime ? 'Tetapkan lama pengerjaan?' : 'Ubah lama pengerjaan?',
+      firstTime
+        ? `Lama pengerjaan ditetapkan ${durationDraft} hari kerja. Pelanggan akan menerima pemberitahuan lama dan perkiraan tanggal selesai.`
+        : `Lama pengerjaan menjadi ${durationDraft} hari kerja. Pelanggan akan menerima pemberitahuan lama pengerjaan yang baru.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: firstTime ? 'Tetapkan' : 'Ubah', onPress: handleDuration },
+      ],
+    );
+  };
+
+  const handleDuration = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      // Hari tambahan yang penuh dilewati: installer mengusulkan (menunggu store manager), store manager langsung berlaku. Server menjelaskan lewat message.
+      const res = await staffApiFetch<{ message?: string; status?: string }>(`/api/staff/spks/${id}/duration`, {
+        method: 'PUT',
+        body: JSON.stringify({ duration_days: durationDraft, reason: durationReason.trim() || null }),
+      });
+      hapticSuccess();
+      setDurationReason('');
+      Alert.alert(res.status === 'proposed' ? 'Usulan terkirim' : 'Berhasil', res.message ?? 'Lama pengerjaan disimpan dan pelanggan diberi tahu.');
+      fetchSpk();
+    } catch (err) {
+      hapticError();
+      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Gagal mengubah lama pengerjaan. Periksa koneksi internet.');
     } finally {
       setSaving(false);
     }
@@ -362,8 +436,7 @@ export default function SpkDetailScreen() {
               <View style={styles.plate}>
                 <Text style={styles.plateText} numberOfLines={1}>{vehiclePlate.trim() || spk.vehicle_plate || 'Tanpa plat'}</Text>
               </View>
-              <View style={[styles.statusPill, finished ? styles.statusDone : styles.statusActive]}>
-                <View style={[styles.statusDot, { backgroundColor: finished ? colors.success : accentText }]} />
+              <View style={[styles.statusPill, { borderColor: finished ? colors.success : accentText }]}>
                 <Text style={[styles.statusText, { color: finished ? colors.success : accentText }]}>{finished ? 'Selesai' : 'Sedang dikerjakan'}</Text>
               </View>
             </View>
@@ -373,6 +446,14 @@ export default function SpkDetailScreen() {
               <Text style={styles.numbers} numberOfLines={1}>
                 {spk.spk_number}{spk.booking?.booking_number ? ` · ${spk.booking.booking_number}` : ''}
               </Text>
+              {/* Installer mengikuti booking; SPK manual tanpa booking memakai installer milik SPK */}
+              {(spk.booking ? spk.booking.installers : spk.installers)?.length ? (
+                <View style={styles.installerRow}>
+                  <Text style={styles.installerText} numberOfLines={2}>
+                    Installer: {(spk.booking ? spk.booking.installers : spk.installers)!.map((i) => i.name).join(', ')}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.timesRow}>
@@ -390,26 +471,24 @@ export default function SpkDetailScreen() {
 
             {!finished ? (
               <PressableScale style={styles.checkoutBtn} onPress={confirmCheckOut} disabled={saving} accessibilityRole="button" accessibilityLabel="Tandai kendaraan keluar">
-                <Ionicons name="log-out-outline" size={20} color="#ffffff" />
-                <Text style={styles.checkoutBtnText}>Tandai Kendaraan Keluar</Text>
+                <Text style={styles.checkoutBtnText}>Tandai kendaraan keluar</Text>
               </PressableScale>
             ) : null}
           </View>
 
+          {/* Data lembar penerimaan sudah tersimpan: hanya bisa dilihat */}
+          <View style={styles.lockBanner}>
+            <Text style={styles.lockBannerText}>Data lembar penerimaan sudah tersimpan dan hanya bisa dilihat di sini, kecuali No. Rangka. Perubahan lain lewat admin panel oleh akun akses penuh.</Text>
+          </View>
+
           {/* SPK manual: installer dan tautan ke booking */}
           {!spk.booking ? (
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionIcon}>
-                  <Ionicons name="link-outline" size={18} color={accentText} />
-                </View>
-                <Text style={styles.sectionTitle}>SPK Manual</Text>
-              </View>
+            <CollapsibleSection icon="link-outline" title="SPK manual" defaultOpen>
               {spk.installers && spk.installers.length > 0 ? (
                 <Text style={styles.fieldLabel}>Installer: {spk.installers.map((i) => i.name).join(', ')}</Text>
               ) : null}
               <PressableScale style={styles.linkBtn} onPress={toggleLinkList} disabled={saving} accessibilityRole="button">
-                <Text style={styles.linkBtnText}>{linkOpen ? 'Tutup daftar booking' : 'Tautkan ke Booking'}</Text>
+                <Text style={styles.linkBtnText}>{linkOpen ? 'Tutup daftar booking' : 'Tautkan ke booking'}</Text>
               </PressableScale>
               {linkOpen ? (
                 linkLoading ? (
@@ -425,17 +504,57 @@ export default function SpkDetailScreen() {
                   ))
                 )
               ) : null}
-            </View>
+            </CollapsibleSection>
+          ) : null}
+
+          {/* Lama pengerjaan booking (PPF / Kaca Film): baru pasti setelah kondisi kendaraan diperiksa */}
+          {duration?.can_change ? (
+            <CollapsibleSection icon="time-outline" title="Lama pengerjaan" meta={`${durationDraft} hari kerja`} defaultOpen={!duration.confirmed}>
+              <Text style={styles.fieldLabel}>
+                {duration.confirmed
+                  ? `Sekarang ${duration.days} hari kerja${duration.end_date ? `, selesai sekitar ${new Date(duration.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}. Kalau perlu berubah, sesuaikan di sini.`
+                  : `Perkiraan awal ${duration.days} hari kerja${duration.end_date ? `, selesai sekitar ${new Date(duration.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}. Pelanggan belum melihat angka ini. Setelah kondisi kendaraan diperiksa, tetapkan di sini; baru saat itu pelanggan diberi tahu.`}
+              </Text>
+              <View style={styles.stepperRow}>
+                <Pressable style={styles.stepBtn} onPress={() => stepDuration(-1)} disabled={saving || durationDraft <= duration.min} accessibilityRole="button" accessibilityLabel="Kurangi satu hari">
+                  <Ionicons name="remove" size={22} color={colors.textPrimary} />
+                </Pressable>
+                <View style={styles.stepValueWrap}>
+                  <Text style={styles.stepValue}>{durationDraft}</Text>
+                  <Text style={styles.stepUnit}>hari kerja</Text>
+                </View>
+                <Pressable style={styles.stepBtn} onPress={() => stepDuration(1)} disabled={saving || durationDraft >= duration.max} accessibilityRole="button" accessibilityLabel="Tambah satu hari">
+                  <Ionicons name="add" size={22} color={colors.textPrimary} />
+                </Pressable>
+              </View>
+              {durationDraft !== duration.days ? (
+                <Field
+                  label="Alasan (opsional, ikut dikirim ke pelanggan)"
+                  value={durationReason}
+                  onChangeText={setDurationReason}
+                  placeholder="Mis. cat perlu dipoles dulu"
+                  placeholderTextColor={colors.textMuted}
+                  maxLength={500}
+                  styles={styles}
+                  focusColor={accentText}
+                />
+              ) : null}
+              {durationDraft !== duration.days || !duration.confirmed ? (
+                <PressableScale
+                  style={styles.linkBtn}
+                  onPress={confirmDuration}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  accessibilityLabel={duration.confirmed ? 'Simpan lama pengerjaan' : 'Tetapkan lama pengerjaan'}
+                >
+                  <Text style={styles.linkBtnText}>{duration.confirmed ? 'Simpan lama pengerjaan' : 'Tetapkan lama pengerjaan'}</Text>
+                </PressableScale>
+              ) : null}
+            </CollapsibleSection>
           ) : null}
 
           {/* Memo barang dari SPK ini */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}>
-                <Ionicons name="archive-outline" size={18} color={accentText} />
-              </View>
-              <Text style={styles.sectionTitle}>Memo Barang</Text>
-            </View>
+          <CollapsibleSection icon="archive-outline" title="Memo barang" meta={spk.material_memos && spk.material_memos.length > 0 ? `${spk.material_memos.length} memo` : null}>
             {spk.material_memos && spk.material_memos.length > 0 ? (
               spk.material_memos.map((m) => (
                 <Pressable
@@ -466,35 +585,49 @@ export default function SpkDetailScreen() {
                       spkNumber: spk.spk_number,
                       spkCustomer: spk.customer_name ?? '',
                       spkStoreId: spk.store_id ? String(spk.store_id) : '',
+                      spkLinked: spk.booking ? '1' : '',
                       spkBrand: spk.vehicle_brand ?? '',
+                      spkModel: spk.vehicle_model ?? '',
+                      spkVariant: spk.vehicle_variant ?? '',
+                      spkYear: spk.vehicle_year ?? '',
                       spkPlate: spk.vehicle_plate ?? '',
                     },
                   } as never);
                 }}
                 accessibilityRole="button"
+                accessibilityLabel={staff?.can_request_memo ? 'Ajukan memo barang dari SPK ini' : 'Buat memo barang dari SPK ini'}
               >
-                <Text style={styles.linkBtnText}>Buat Memo Barang</Text>
+                <Text style={styles.linkBtnText}>{staff?.can_request_memo ? 'Ajukan memo barang' : 'Buat memo barang'}</Text>
               </PressableScale>
             ) : null}
-          </View>
+          </CollapsibleSection>
 
           {/* Data kendaraan */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}>
-                <Ionicons name="car-sport-outline" size={18} color={accentText} />
-              </View>
-              <Text style={styles.sectionTitle}>Data Kendaraan</Text>
-            </View>
+          <CollapsibleSection icon="car-sport-outline" title="Data kendaraan" meta={vehiclePlate.trim() || spk.vehicle_plate || null}>
 
-            <Field label="No. Polisi" styles={styles} focusColor={colors.accent} placeholder="B 1234 ABC" placeholderTextColor={colors.textMuted} value={vehiclePlate} onChangeText={setVehiclePlate} autoCapitalize="characters" />
+            <Field label="No. Polisi" styles={styles} focusColor={colors.accent} placeholder="B 1234 ABC" placeholderTextColor={colors.textMuted} value={vehiclePlate} locked autoCapitalize="characters" />
             <Field label="No. Rangka" styles={styles} focusColor={colors.accent} placeholder="Nomor rangka (VIN)" placeholderTextColor={colors.textMuted} value={vehicleVin} onChangeText={setVehicleVin} autoCapitalize="characters" />
+            {/* Satu-satunya kolom lembar penerimaan yang boleh dikoreksi di sini; kolom lain terkunci. */}
+            {vehicleVin.trim() !== (spk.vehicle_vin ?? '') ? (
+              <PressableScale style={styles.linkBtn} onPress={handleSaveVin} disabled={saving} accessibilityRole="button" accessibilityLabel="Simpan No. Rangka">
+                <Text style={styles.linkBtnText}>Simpan No. Rangka</Text>
+              </PressableScale>
+            ) : null}
+            {/* Istilah sama dengan Booking dan Memo: Merek, Model, Varian, Tahun. */}
             <View style={styles.row2}>
               <View style={styles.flex1}>
-                <Field label="Merek" styles={styles} focusColor={colors.accent} placeholder="Toyota" placeholderTextColor={colors.textMuted} value={vehicleBrand} onChangeText={setVehicleBrand} />
+                <Field label="Merek" styles={styles} focusColor={colors.accent} placeholder="Toyota" placeholderTextColor={colors.textMuted} value={vehicleBrand} locked maxLength={80} />
               </View>
               <View style={styles.flex1}>
-                <Field label="Tahun" styles={styles} focusColor={colors.accent} placeholder="2024" placeholderTextColor={colors.textMuted} value={vehicleYear} onChangeText={setVehicleYear} keyboardType="number-pad" maxLength={4} />
+                <Field label="Model" styles={styles} focusColor={colors.accent} placeholder="Fortuner" placeholderTextColor={colors.textMuted} value={vehicleModel} locked maxLength={120} />
+              </View>
+            </View>
+            <View style={styles.row2}>
+              <View style={styles.flex1}>
+                <Field label="Varian" styles={styles} focusColor={colors.accent} placeholder="VRZ" placeholderTextColor={colors.textMuted} value={vehicleVariant} locked maxLength={120} />
+              </View>
+              <View style={styles.flex1}>
+                <Field label="Tahun" styles={styles} focusColor={colors.accent} placeholder="2024" placeholderTextColor={colors.textMuted} value={vehicleYear} locked keyboardType="number-pad" maxLength={4} />
               </View>
             </View>
 
@@ -505,7 +638,7 @@ export default function SpkDetailScreen() {
                   const active = vehicleType === t.value;
 
                   return (
-                    <Pressable key={t.value} style={[styles.option, active && styles.optionActive]} onPress={() => { hapticLight(); setVehicleType((prev) => (prev === t.value ? null : t.value)); }} accessibilityRole="button" accessibilityState={{ selected: active }}>
+                    <Pressable key={t.value} style={[styles.option, active && styles.optionActive]} disabled accessibilityRole="button" accessibilityState={{ selected: active }}>
                       <Text style={[styles.optionText, active && styles.optionTextActive]}>{t.label}</Text>
                     </Pressable>
                   );
@@ -515,13 +648,16 @@ export default function SpkDetailScreen() {
 
             <View style={styles.row2}>
               <View style={styles.flex1}>
-                <Field label="Kilometer" styles={styles} focusColor={colors.accent} placeholder="0" placeholderTextColor={colors.textMuted} value={vehicleKm} onChangeText={setVehicleKm} keyboardType="number-pad" />
+                <Field label="Kilometer" styles={styles} focusColor={colors.accent} placeholder="0" placeholderTextColor={colors.textMuted} value={vehicleKm} locked keyboardType="number-pad" />
               </View>
+              {vehicleInfo.shows_battery ? (
               <View style={styles.flex1}>
-                <Field label="Battery" styles={styles} focusColor={colors.accent} placeholder="Kondisi aki" placeholderTextColor={colors.textMuted} value={batteryNote} onChangeText={setBatteryNote} />
+                <Field label="Battery" styles={styles} focusColor={colors.accent} placeholder="Kondisi battery (mobil listrik)" placeholderTextColor={colors.textMuted} value={batteryNote} locked />
               </View>
+              ) : null}
             </View>
 
+            {vehicleInfo.shows_fuel ? (
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>BBM</Text>
               <View style={styles.optionRow}>
@@ -529,14 +665,15 @@ export default function SpkDetailScreen() {
                   const active = fuelLevel === f.value;
 
                   return (
-                    <Pressable key={f.value} style={[styles.option, styles.optionFuel, active && styles.optionActive]} onPress={() => { hapticLight(); setFuelLevel((prev) => (prev === f.value ? null : f.value)); }} accessibilityRole="button" accessibilityLabel={`BBM ${f.label}`} accessibilityState={{ selected: active }}>
+                    <Pressable key={f.value} style={[styles.option, styles.optionFuel, active && styles.optionActive]} disabled accessibilityRole="button" accessibilityLabel={`BBM ${f.label}`} accessibilityState={{ selected: active }}>
                       <Text style={[styles.optionText, active && styles.optionTextActive]}>{f.label}</Text>
                     </Pressable>
                   );
                 })}
               </View>
             </View>
-          </View>
+            ) : null}
+          </CollapsibleSection>
 
           {/* Kondisi kendaraan */}
           <PressableScale
@@ -545,19 +682,22 @@ export default function SpkDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Kondisi kendaraan"
           >
-            <View style={[styles.damageIcon, spk.damage_marks.length > 0 && { backgroundColor: colors.warningBg }]}>
-              <Ionicons name="car-outline" size={24} color={spk.damage_marks.length > 0 ? colors.warning : accentText} />
-            </View>
             <View style={styles.damageText}>
-              <Text style={styles.sectionTitle}>Kondisi Kendaraan</Text>
+              <Text style={styles.sectionTitle}>Kondisi kendaraan</Text>
               <Text style={styles.damageSub}>
                 {spk.damage_marks.length > 0
                   ? `${spk.damage_marks.length} titik kerusakan ditandai`
-                  : 'Belum ada titik kerusakan. Ketuk untuk mulai inspeksi'}
+                  : 'Belum ada titik kerusakan'}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </PressableScale>
+
+          {/* Produk per Bagian (daftar panel PPF Part diisi di sini, 2026-11-28) */}
+          {spk.booking ? <SpkAddServicesCard spkId={Number(id)} info={services} onAdded={() => { fetchSpk(); setServicesVersion((v) => v + 1); }} /> : null}
+          {spk.booking ? <SpkFilmPartsCard key={servicesVersion} spkId={Number(id)} /> : null}
+          {spk.booking && spk.booking_id ? <SpkSharedMaterialsCard spkId={Number(id)} /> : null}
+          {spk.booking && spk.booking_id ? <SpkFailureCard spkId={Number(id)} bookingId={spk.booking_id} /> : null}
 
           {/* Daftar periksa */}
           {(['pekerjaan', 'extra_service', 'perlengkapan'] as const).map((category) => {
@@ -565,21 +705,13 @@ export default function SpkDetailScreen() {
             const done = rows.filter((r) => r.is_checked).length;
 
             return (
-              <View key={category} style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <View style={styles.sectionIcon}>
-                    <Ionicons name={CATEGORY_ICONS[category]} size={18} color={accentText} />
-                  </View>
-                  <Text style={styles.sectionTitle}>{CATEGORY_LABELS[category]}</Text>
-                  {rows.length > 0 ? <Text style={styles.counter}>{done}/{rows.length}</Text> : null}
-                </View>
-
+              <CollapsibleSection key={category} icon={CATEGORY_ICONS[category]} title={CATEGORY_LABELS[category]} meta={rows.length > 0 ? `${done}/${rows.length}` : null}>
                 <View style={styles.checklist}>
                   {rows.map((row, index) => (
                     <Pressable
                       key={row.label}
                       style={[styles.checkRow, index > 0 && styles.checkRowBorder]}
-                      onPress={() => toggleItem(category, index)}
+                      disabled
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: row.is_checked }}
                     >
@@ -590,42 +722,16 @@ export default function SpkDetailScreen() {
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </CollapsibleSection>
             );
           })}
 
           {/* Catatan */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}>
-                <Ionicons name="chatbox-ellipses-outline" size={18} color={accentText} />
-              </View>
-              <Text style={styles.sectionTitle}>Catatan</Text>
-              <Text style={styles.optionalTag}>opsional</Text>
-            </View>
-            <Field label="Catatan tambahan" styles={styles} focusColor={colors.accent} placeholder="Kondisi khusus, permintaan pelanggan, dan sebagainya" placeholderTextColor={colors.textMuted} value={notes} onChangeText={setNotes} multiline />
-          </View>
+          <CollapsibleSection icon="chatbox-ellipses-outline" title="Catatan" meta={notes.trim() ? 'ada isi' : 'opsional'}>
+            <Field label="Catatan tambahan" styles={styles} focusColor={colors.accent} placeholder="Kondisi khusus, permintaan pelanggan, dan sebagainya" placeholderTextColor={colors.textMuted} value={notes} multiline locked />
+          </CollapsibleSection>
         </ScrollView>
 
-        {/* Tombol simpan selalu terlihat di bawah */}
-        <View style={styles.footer}>
-          <PressableScale
-            style={[styles.submit, saving && styles.submitDisabled]}
-            onPress={handleSave}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Simpan perubahan"
-          >
-            {saving ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <>
-                <Ionicons name="checkmark-circle-outline" size={22} color="#ffffff" />
-                <Text style={styles.submitText}>Simpan Perubahan</Text>
-              </>
-            )}
-          </PressableScale>
-        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -633,14 +739,12 @@ export default function SpkDetailScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: number) {
   // Sama dengan Beranda, Notifikasi, daftar SPK, dan Buat SPK: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     flex: { flex: 1 },
@@ -648,92 +752,84 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
     container: { flex: 1, backgroundColor: screenBg },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+    emptyIconWrap: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs, ...hair },
+    emptyTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
 
     form: { paddingHorizontal: 20, paddingBottom: spacing.xl, gap: 16 },
 
-    hero: { gap: 16, padding: 20, borderRadius: 28, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    hero: { gap: 18, padding: 20, borderRadius: 22, backgroundColor: card, ...hair },
     heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
     plate: { flexShrink: 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1.5, borderColor: colors.textSecondary },
-    plateText: { fontSize: 13, fontWeight: '800', letterSpacing: 1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statusPill: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    statusActive: { backgroundColor: colors.accentSoft },
-    statusDone: { backgroundColor: colors.successBg },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
+    plateText: { fontSize: 13, fontWeight: '700', letterSpacing: 1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statusPill: { flexShrink: 1, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, borderWidth: 1 },
+    statusText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600' },
     heroBody: { gap: 3 },
-    customer: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, lineHeight: 29, color: colors.textPrimary },
+    customer: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29, color: colors.textPrimary },
     numbers: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    installerRow: { marginTop: 6 },
+    installerText: { fontSize: 13.5, fontWeight: '500', lineHeight: 20, color: colors.textSecondary },
     timesRow: { flexDirection: 'row', gap: 12 },
-    timeTile: { flex: 1, gap: 2, padding: 14, borderRadius: 20, backgroundColor: chip },
-    timeLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textMuted },
-    timeValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    timeTile: { flex: 1, gap: 2, padding: 14, borderRadius: 16, ...hair },
+    timeLabel: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
+    timeValue: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     timeEmpty: { color: isDark ? '#4b4b57' : '#c3c3cd' },
     timeDate: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
-    checkoutBtn: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.26, shadowRadius: 16, elevation: 4,
-    },
-    checkoutBtnText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.sm + 1 },
+    checkoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18, backgroundColor: colors.accent },
+    checkoutBtnText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.base },
 
-    section: { gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
+    lockBanner: { paddingHorizontal: 4 },
+    lockBannerText: { fontSize: 13, fontWeight: '400', lineHeight: 19, color: colors.textSecondary },
+
+    section: { gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, ...hair },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     sectionIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    sectionTitle: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    sectionTitle: { flex: 1, fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     counter: { fontSize: 12, fontWeight: '800', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     optionalTag: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
 
     field: { gap: 6 },
-    fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
-    linkBtn: { height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    linkBtnText: { fontSize: 14, fontWeight: '700', color: isDark ? '#ff6b8f' : '#cc1042' },
-    linkRow: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: isDark ? colors.surfaceElevated : '#efeff4', gap: 2 },
-    linkRowTitle: { fontSize: fontSize.sm + 1, fontWeight: '700', color: colors.textPrimary },
+    fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSecondary },
+    linkBtn: { height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', ...hair, borderColor: isDark ? '#ff6b8f' : '#cc1042' },
+    linkBtnText: { fontSize: 14.5, fontWeight: '600', color: isDark ? '#ff6b8f' : '#cc1042' },
+    stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    stepBtn: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', ...hair },
+    stepValueWrap: { flex: 1, alignItems: 'center' },
+    stepValue: { fontSize: 32, fontWeight: '700', letterSpacing: -1, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    stepUnit: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+    linkRow: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, ...hair, gap: 2 },
+    linkRowTitle: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textPrimary },
     linkRowSub: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
     input: {
-      height: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent',
-      backgroundColor: chip, fontSize: fontSize.sm + 1, color: colors.textPrimary,
+      height: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: line,
+      backgroundColor: card, fontSize: fontSize.sm + 1, color: colors.textPrimary,
     },
     textarea: { height: undefined, minHeight: 96, paddingTop: 14, textAlignVertical: 'top' },
     row2: { flexDirection: 'row', gap: 12 },
 
     optionRow: { flexDirection: 'row', gap: 8 },
-    option: { flex: 1, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    option: { flex: 1, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', ...hair },
     optionFuel: { height: 42 },
-    optionActive: { backgroundColor: colors.accent },
-    optionText: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary },
+    optionActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    optionText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
     optionTextActive: { color: '#ffffff' },
 
-    damageCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    damageIcon: { width: 48, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    damageCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 22, backgroundColor: card, ...hair },
     damageText: { flex: 1, gap: 2 },
     damageSub: { fontSize: 13, fontWeight: '500', lineHeight: 19, color: colors.textMuted },
 
     checklist: { marginHorizontal: -4 },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 4 },
-    checkRowBorder: { borderTopWidth: 1, borderTopColor: line },
-    checkBox: { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: isDark ? '#4b4b57' : '#cfcfd8' },
+    checkRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    checkBox: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: isDark ? '#4b4b57' : '#cfcfd8' },
     checkBoxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     checkLabel: { flex: 1, fontSize: fontSize.sm + 1, fontWeight: '500', color: colors.textPrimary, lineHeight: 21 },
     checkLabelOn: { color: colors.textMuted },
-
-    footer: {
-      paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insetsBottom, 12),
-      backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line,
-    },
-    submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
-    },
-    submitDisabled: { opacity: 0.7 },
-    submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
   });
 }

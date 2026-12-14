@@ -26,7 +26,7 @@ export default function StockScanScreen() {
           <Ionicons name="chevron-back" size={22} color="#ffffff" />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={1}>{countMode ? 'Scan untuk Hitung' : 'Scan Stok'}</Text>
+          <Text style={styles.title} numberOfLines={1}>{countMode ? 'Scan untuk hitung' : 'Scan stok'}</Text>
           <Text style={styles.subtitle}>{countMode ? 'Tiap scan menambah bahan ke daftar hitung' : 'Label bahan baku'}</Text>
         </View>
       </View>
@@ -39,8 +39,8 @@ export default function StockScanScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0b0b10' },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
   headerText: { flex: 1, gap: 2 },
-  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: '#ffffff' },
+  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: '#ffffff' },
   subtitle: { fontSize: 12.5, fontWeight: '500', color: 'rgba(255,255,255,0.65)' },
 });

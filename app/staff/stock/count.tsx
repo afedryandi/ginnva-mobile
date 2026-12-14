@@ -11,7 +11,7 @@ import { FadeInUp } from '@/components/ui/FadeInUp';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
 import { useStaffAuth } from '@/lib/staff-auth-context';
-import { clearCountDraft, loadCountDraft, mergeDraftRows, saveCountDraft } from '@/lib/count-draft';
+import { clearCountDraft, clearServerDraft, fetchServerDraft, loadCountDraft, mergeDraftRows, pushServerDraft, saveCountDraft } from '@/lib/count-draft';
 
 type Kind = 'materials' | 'consumables' | 'rolls';
 
@@ -53,12 +53,12 @@ export default function StockCountScreen() {
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { staff } = useStaffAuth();
   const isFullAccess = staff?.role === 'super_admin' || staff?.role === 'direksi';
-  const params = useLocalSearchParams<{ type?: string; addId?: string }>();
+  const params = useLocalSearchParams<{ type?: string; addId?: string; scanCode?: string }>();
   const kind: Kind = params.type === 'consumables' ? 'consumables' : params.type === 'rolls' ? 'rolls' : 'materials';
   // Mode gulungan PPF/WF: daftar hitung terisi otomatis (semua gulungan Dialokasikan di toko), hasil hitung = sisa meter hasil ukur.
   const isRolls = kind === 'rolls';
   const itemType = isRolls ? 'scroll_code' : kind === 'materials' ? 'raw_material' : 'consumable_item';
-  const title = isRolls ? 'Hitung Gulungan PPF/WF' : kind === 'materials' ? 'Hitung Bahan Baku' : 'Hitung Barang Habis Pakai';
+  const title = isRolls ? 'Hitung gulungan PPF/WF' : kind === 'materials' ? 'Hitung bahan baku' : 'Hitung barang habis pakai';
 
   const [rows, setRows] = useState<CountRow[]>([]);
   const [problems, setProblems] = useState<Record<number, string>>({});
@@ -69,6 +69,11 @@ export default function StockCountScreen() {
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storeId, setStoreId] = useState<number | null>(null);
   const latest = useRef(0);
+  const listRef = useRef<FlatList<CountRow>>(null);
+  const inputRefs = useRef<Record<number, React.ElementRef<typeof TextInput> | null>>({});
+  const rollCodes = useRef<Record<number, string[]>>({});
+  const handledScan = useRef<string | null>(null);
+  const [rollSearch, setRollSearch] = useState('');
   const handledAddId = useRef<string | null>(null);
 
   // Draf hitung disimpan di perangkat supaya hasil hitung yang sudah diisi tidak hilang saat aplikasi tertutup. draftReady baru true setelah
@@ -82,8 +87,10 @@ export default function StockCountScreen() {
     if (ownerId === null) return;
     let cancelled = false;
 
-    loadCountDraft(ownerId, kind).then((draft) => {
+    // Draf lokal dan draf di server dibandingkan; yang lebih baru dipakai (mis. hitungan dilanjutkan di HP lain).
+    Promise.all([loadCountDraft(ownerId, kind), fetchServerDraft(ownerId, kind)]).then(([local, remote]) => {
       if (cancelled) return;
+      const draft = local && remote ? (remote.savedAt > local.savedAt ? remote : local) : (local ?? remote);
 
       const restore = () => {
         if (!draft) return;
@@ -97,7 +104,7 @@ export default function StockCountScreen() {
       }
 
       // Kembali dari layar Scan (membawa bahan baru): lanjutkan diam-diam, tidak perlu bertanya lagi.
-      if (params.addId) {
+      if (params.addId || params.scanCode) {
         restore();
         setDraftReady(true);
         return;
@@ -110,7 +117,7 @@ export default function StockCountScreen() {
         'Lanjutkan hitung sebelumnya?',
         `${draft.rows.length} bahan (${filledCount} sudah diisi), disimpan ${when}.`,
         [
-          { text: 'Buang', style: 'destructive', onPress: () => { clearCountDraft(ownerId, kind); setDraftReady(true); } },
+          { text: 'Buang', style: 'destructive', onPress: () => { clearCountDraft(ownerId, kind); clearServerDraft(kind); setDraftReady(true); } },
           { text: 'Lanjutkan', onPress: () => { restore(); setDraftReady(true); } },
         ],
         { cancelable: false }
@@ -158,6 +165,9 @@ export default function StockCountScreen() {
     staffApiFetch<{ data: CatalogRow[] }>(`/api/staff/stock-opnames/rolls${isFullAccess ? `?store_id=${storeId}` : ''}`)
       .then((res) => {
         if (cancelled) return;
+        res.data.forEach((r: CatalogRow & { item_code?: string | null }) => {
+          rollCodes.current[r.id] = [r.code, r.item_code].filter((c): c is string => !!c).map((c) => c.toUpperCase());
+        });
         setRows((current) =>
           res.data.map((r) => current.find((c) => c.id === r.id) ?? { id: r.id, name: r.name, unit: r.unit, counted: '', note: '' })
         );
@@ -187,6 +197,25 @@ export default function StockCountScreen() {
       .catch((err) => Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Bahan hasil scan gagal dimuat.'));
   }, [params.addId, kind, addRow]);
 
+  // Hasil scan gulungan (parameter scanCode): cocokkan ke kode gulungan atau kode barang, gulir ke kartunya, lalu fokuskan kolom sisa meter.
+  // Menunggu daftar gulungan selesai dimuat (rollCodes terisi) sebelum mencocokkan.
+  useEffect(() => {
+    const code = params.scanCode?.trim().toUpperCase();
+    if (!isRolls || !code || handledScan.current === code) return;
+    if (!draftReady || rows.length === 0 || Object.keys(rollCodes.current).length === 0) return;
+    handledScan.current = code;
+    const index = rows.findIndex((r) => rollCodes.current[r.id]?.includes(code));
+    if (index < 0) {
+      Alert.alert('Gulungan tidak ditemukan', 'Kode ini tidak cocok dengan gulungan Dialokasikan di toko yang dipilih.');
+      return;
+    }
+    // Filter pencarian dilepas dulu supaya kartu yang dicari pasti ada di daftar.
+    const hadFilter = rollSearch.trim() !== '';
+    if (hadFilter) setRollSearch('');
+    setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 }), hadFilter ? 150 : 0);
+    setTimeout(() => inputRefs.current[rows[index].id]?.focus(), hadFilter ? 500 : 350);
+  }, [params.scanCode, isRolls, draftReady, rows]);
+
   useEffect(() => {
     if (isRolls || search.trim().length < 2) {
       setResults([]);
@@ -214,6 +243,8 @@ export default function StockCountScreen() {
     if (problems[id]) setProblems((p) => { const next = { ...p }; delete next[id]; return next; });
   };
 
+  const rollQuery = rollSearch.trim().toLowerCase();
+  const visibleRows = isRolls && rollQuery ? rows.filter((r) => r.name.toLowerCase().includes(rollQuery)) : rows;
   const filled = rows.filter((r) => parseQty(r.counted) !== null);
 
   const send = async () => {
@@ -229,6 +260,7 @@ export default function StockCountScreen() {
       });
       // Terkirim: draf di perangkat tidak dipakai lagi (daftar dikosongkan agar tidak tersimpan ulang).
       if (ownerId !== null) await clearCountDraft(ownerId, kind);
+      clearServerDraft(kind);
       setRows([]);
       Alert.alert('Terkirim', res.message, [{ text: 'Lihat Sesi', onPress: () => router.replace('/staff/stock/opnames' as never) }]);
     } catch (err) {
@@ -265,6 +297,26 @@ export default function StockCountScreen() {
     );
   };
 
+  const [savingLater, setSavingLater] = useState(false);
+
+  // Simpan dan lanjut nanti: draf disimpan di perangkat dan di server (supaya bisa dilanjutkan dari HP lain), lalu layar ditutup.
+  const saveForLater = async () => {
+    Keyboard.dismiss();
+    if (ownerId === null || rows.length === 0) return;
+    setSavingLater(true);
+    const draft = { ownerId, kind, storeId, rows };
+    await saveCountDraft(draft);
+    const onServer = await pushServerDraft(draft);
+    setSavingLater(false);
+    Alert.alert(
+      'Hitungan disimpan',
+      onServer
+        ? 'Lanjutkan kapan saja dengan membuka layar ini lagi, juga dari HP lain.'
+        : 'Tersimpan di HP ini. Server belum terjangkau, jadi lanjutkan dari HP yang sama atau simpan lagi saat sinyal ada.',
+      [{ text: 'OK', onPress: () => router.back() }]
+    );
+  };
+
   const progress = rows.length > 0 ? Math.min(1, filled.length / rows.length) : 0;
 
   return (
@@ -279,15 +331,15 @@ export default function StockCountScreen() {
           <View style={styles.headerText}>
             <Text style={styles.title} numberOfLines={2}>{title}</Text>
           </View>
-          {!isRolls ? (
+          {!isRolls || (isRolls && rows.length > 0) ? (
             <Pressable
               onPress={() => router.push({ pathname: '/staff/stock/scan', params: { mode: 'count', type: kind } } as never)}
-              style={[styles.roundButton, styles.roundButtonAccent]}
+              style={styles.roundButton}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Scan label untuk menambah bahan"
             >
-              <Ionicons name="qr-code-outline" size={20} color={styles.accentText.color} />
+              <Ionicons name="qr-code-outline" size={20} color={colors.textSecondary} />
             </Pressable>
           ) : null}
           <Pressable onPress={() => router.push('/staff/stock/opnames' as never)} style={styles.roundButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Daftar sesi stok opname">
@@ -296,7 +348,9 @@ export default function StockCountScreen() {
         </View>
 
         <FlatList
-          data={rows}
+          ref={listRef}
+          onScrollToIndexFailed={(info) => setTimeout(() => listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true }), 200)}
+          data={visibleRows}
           keyExtractor={(row) => String(row.id)}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -342,7 +396,7 @@ export default function StockCountScreen() {
                         >
                           <Text style={styles.resultName} numberOfLines={1}>{item.name}</Text>
                           <Text style={styles.resultMeta}>{item.unit}</Text>
-                          <Ionicons name={added ? 'checkmark-circle' : 'add-circle-outline'} size={22} color={added ? colors.success : colors.accent} />
+                          <Ionicons name={added ? 'checkmark' : 'add'} size={20} color={added ? colors.success : styles.accentText.color} />
                         </Pressable>
                       );
                     })}
@@ -350,15 +404,34 @@ export default function StockCountScreen() {
                 ) : null}
               </View>
               ) : null}
+
+              {isRolls && rows.length > 0 ? (
+                <View style={styles.searchWrap}>
+                  <Ionicons name="search" size={18} color={colors.textMuted} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Cari kode atau nama gulungan"
+                    placeholderTextColor={colors.textMuted}
+                    value={rollSearch}
+                    onChangeText={setRollSearch}
+                    autoCorrect={false}
+                  />
+                  {rollSearch ? (
+                    <Pressable onPress={() => setRollSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Hapus pencarian">
+                      <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={styles.emptyIconWrap}>
-                <Ionicons name="clipboard-outline" size={34} color={colors.textMuted} />
+                <Ionicons name="clipboard-outline" size={28} color={colors.textMuted} />
               </View>
-              <Text style={styles.emptyTitle}>Daftar hitung masih kosong</Text>
-              <Text style={styles.emptyText}>{isRolls ? (isFullAccess && !storeId ? null : 'Tidak ada gulungan berstatus Dialokasikan dengan data panjang di toko ini.') : null}</Text>
+              <Text style={styles.emptyTitle}>{isRolls && rows.length > 0 ? 'Gulungan tidak ditemukan' : 'Daftar hitung masih kosong'}</Text>
+              <Text style={styles.emptyText}>{isRolls ? (rows.length > 0 ? 'Coba kata kunci lain.' : isFullAccess && !storeId ? null : 'Tidak ada gulungan berstatus Dialokasikan dengan data panjang di toko ini.') : null}</Text>
             </View>
           }
           renderItem={({ item, index }) => (
@@ -378,6 +451,7 @@ export default function StockCountScreen() {
                 </View>
                 <View style={styles.countRow}>
                   <TextInput
+                    ref={(el) => { inputRefs.current[item.id] = el; }}
                     style={styles.countInput}
                     value={item.counted}
                     onChangeText={(text) => update(item.id, { counted: text })}
@@ -385,9 +459,7 @@ export default function StockCountScreen() {
                     placeholder={isRolls ? 'Sisa meter hasil ukur' : 'Hasil hitung fisik'}
                     placeholderTextColor={colors.textMuted}
                   />
-                  <View style={styles.unitPill}>
-                    <Text style={styles.unit}>{item.unit}</Text>
-                  </View>
+                  <Text style={styles.unit}>{item.unit}</Text>
                 </View>
                 <TextInput
                   style={styles.noteInput}
@@ -397,10 +469,7 @@ export default function StockCountScreen() {
                   placeholderTextColor={colors.textMuted}
                 />
                 {problems[item.id] ? (
-                  <View style={styles.problemPill}>
-                    <Ionicons name="alert-circle" size={14} color={colors.danger} />
-                    <Text style={styles.problemText}>{problems[item.id]}</Text>
-                  </View>
+                  <Text style={styles.problemText}>{problems[item.id]}</Text>
                 ) : null}
               </View>
             </FadeInUp>
@@ -414,6 +483,11 @@ export default function StockCountScreen() {
             </View>
             <Text style={styles.footerText}>{filled.length} terisi dari {rows.length}</Text>
           </View>
+          {rows.length > 0 ? (
+            <PressableScale style={styles.laterButton} onPress={saveForLater} disabled={savingLater || submitting} accessibilityRole="button">
+              {savingLater ? <ActivityIndicator size="small" color={colors.textSecondary} /> : <Text style={styles.laterText}>Simpan dan lanjut nanti</Text>}
+            </PressableScale>
+          ) : null}
           <PressableScale
             style={[styles.submit, (filled.length === 0 || submitting) && styles.submitDisabled]}
             onPress={submit}
@@ -424,10 +498,7 @@ export default function StockCountScreen() {
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <>
-                <Ionicons name="paper-plane-outline" size={20} color="#ffffff" />
-                <Text style={styles.submitText}>Kirim Hasil Hitung</Text>
-              </>
+              <Text style={styles.submitText}>Kirim hasil hitung</Text>
             )}
           </PressableScale>
         </View>
@@ -437,72 +508,67 @@ export default function StockCountScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     accentText: { color: accentText },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    roundButtonAccent: { backgroundColor: colors.accentSoft, borderColor: 'transparent' },
+    roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.8, lineHeight: 28, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 28, color: colors.textPrimary },
 
     listContent: { paddingHorizontal: 20, paddingBottom: spacing.xl, flexGrow: 1, gap: spacing.sm + 2 },
-    sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textMuted, marginLeft: 4 },
+    sectionLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginLeft: 4 },
     storeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    storeChip: { height: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    storeChipActive: { backgroundColor: colors.accent },
-    storeChipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    storeChip: { height: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    storeChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    storeChipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
 
     searchWrap: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 16, height: 52,
-      borderRadius: 26, borderWidth: 1, borderColor: line, backgroundColor: card, ...shadow,
+      borderRadius: 16, backgroundColor: card, ...hair,
     },
     searchInput: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary },
-    resultBox: { marginTop: spacing.sm, borderRadius: 20, borderWidth: 1, borderColor: line, backgroundColor: card, overflow: 'hidden', ...shadow },
+    resultBox: { marginTop: spacing.sm, borderRadius: 18, backgroundColor: card, overflow: 'hidden', ...hair },
     resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 16, minHeight: 52 },
-    resultDivider: { borderTopWidth: 1, borderTopColor: line },
-    resultName: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary, fontWeight: '700' },
+    resultDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    resultName: { flex: 1, fontSize: fontSize.sm, color: colors.textPrimary, fontWeight: '600' },
     resultMeta: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
 
 
     emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm, paddingHorizontal: spacing.lg },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     emptyText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
 
-    card: { padding: 16, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line, gap: spacing.sm + 2, ...shadow },
-    cardProblem: { borderColor: colors.danger },
+    card: { padding: 18, borderRadius: 22, backgroundColor: card, ...hair, gap: spacing.sm + 2 },
+    cardProblem: { borderColor: colors.danger, borderWidth: 1 },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    cardName: { flex: 1, fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    removeButton: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    cardName: { flex: 1, fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    removeButton: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', ...hair },
     countRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    countInput: { flex: 1, height: 52, borderRadius: 18, paddingHorizontal: 16, fontSize: fontSize.lg, fontWeight: '700', color: colors.textPrimary, backgroundColor: chip, fontVariant: ['tabular-nums'] },
-    unitPill: { minWidth: 56, height: 52, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.accentSoft },
-    unit: { fontSize: fontSize.sm, fontWeight: '800', color: accentText },
-    noteInput: { height: 46, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: chip },
-    problemPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-    problemText: { fontSize: 12, fontWeight: '700', color: colors.danger },
+    countInput: { flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.lg, fontWeight: '600', color: colors.textPrimary, backgroundColor: screenBg, ...hair, fontVariant: ['tabular-nums'] },
+    unit: { minWidth: 40, fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
+    noteInput: { height: 46, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: screenBg, ...hair },
+    problemText: { fontSize: 12.5, fontWeight: '600', color: colors.danger },
 
-    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: spacing.sm, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
+    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: spacing.sm, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     progressRow: { gap: 6 },
     progressTrack: { height: 6, borderRadius: 3, backgroundColor: isDark ? colors.border : '#dcdce4', overflow: 'hidden' },
     progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
     footerText: { fontSize: 12, fontWeight: '600', color: colors.textMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
     submit: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 56, borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 20, elevation: 4,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 16, backgroundColor: colors.accent,
     },
     submitDisabled: { opacity: 0.4 },
-    submitText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
+    laterButton: { height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    laterText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
+    submitText: { fontSize: fontSize.base, fontWeight: '600', color: '#ffffff' },
   });
 }

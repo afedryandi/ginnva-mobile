@@ -114,6 +114,9 @@ export default function InventoryItemScreen() {
   const [usageSpk, setUsageSpk] = useState<{ id: number; spk_number: string; customer_name: string | null } | null>(null);
   const [usageError, setUsageError] = useState<string | null>(null);
   const [recordingUsage, setRecordingUsage] = useState(false);
+  // Pengambilan bahan gagal pasang (Fase 2c): pengajuan yang sudah disetujui dan menjadi tanggung jawab akun ini.
+  const [failureOptions, setFailureOptions] = useState<{ id: number; part: string; booking_number: string | null; product_type: string; responsible?: { id: number; name: string } | null }[]>([]);
+  const [failureId, setFailureId] = useState<number | null>(null);
 
   // "Muat Riwayat Lainnya" — show() cuma kirim 20 baris pertama, baris
   // tambahan yang dimuat manual ditampung terpisah lalu digabung ke
@@ -208,7 +211,16 @@ export default function InventoryItemScreen() {
     setUsageSpkNumber('');
     setUsageSpk(null);
     setOffcutCount('');
+    setFailureId(null);
   };
+
+  useEffect(() => {
+    if (!usageFormOpen) return;
+    // Pengajuan Disetujui di toko ini yang menunggu bahan; petugas gudang (menu PPF/WF atau Barang) yang mencatat pengambilannya.
+    staffApiFetch<{ data: { id: number; part: string; booking_number: string | null; product_type: string; responsible?: { id: number; name: string } | null }[] }>('/api/staff/failures?scope=pickup')
+      .then((res) => setFailureOptions(res.data ?? []))
+      .catch(() => setFailureOptions([]));
+  }, [usageFormOpen]);
 
   const pickUsageSpk = (picked: SpkOption) => {
     setUsageSpk({ id: picked.id, spk_number: picked.spk_number, customer_name: picked.customer_name });
@@ -227,8 +239,8 @@ export default function InventoryItemScreen() {
       return;
     }
 
-    if (!usageSpk && !usageSpkNumber.trim()) {
-      setUsageError('Isi nomor SPK atau pilih dari daftar.');
+    if (!failureId && !usageSpk && !usageSpkNumber.trim()) {
+      setUsageError('Pilih SPK dari daftar.');
       return;
     }
 
@@ -237,7 +249,7 @@ export default function InventoryItemScreen() {
 
     staffApiFetch<{ message: string; data: InventoryItemData }>(
       `/api/staff/inventory/${encodeURIComponent(code)}/record-usage`,
-      { method: 'POST', body: JSON.stringify({ meters, note: usageNote.trim() || undefined, spk_id: usageSpk?.id ?? undefined, spk_number: usageSpkNumber.trim() || undefined, offcut_count: parseInt(offcutCount, 10) > 0 ? parseInt(offcutCount, 10) : undefined }) }
+      { method: 'POST', body: JSON.stringify({ meters, note: usageNote.trim() || undefined, spk_id: usageSpk?.id ?? undefined, spk_number: usageSpkNumber.trim() || undefined, install_failure_request_id: failureId ?? undefined, offcut_count: parseInt(offcutCount, 10) > 0 ? parseInt(offcutCount, 10) : undefined }) }
     )
       .then((res) => {
         hapticSuccess();
@@ -329,13 +341,8 @@ export default function InventoryItemScreen() {
     if (!t || t <= 0) return null;
     return Math.max(0, Math.min(1, parseFloat(item?.scroll_code?.remaining_length_meters ?? '0') / t));
   })();
-  const neutralBg = isDark ? colors.surfaceElevated : '#efeff4';
   const movementTone = (t: Movement['type']) =>
-    t === 'in'
-      ? { fg: colors.success, bg: colors.successBg }
-      : t === 'out'
-        ? { fg: colors.warning, bg: colors.warningBg }
-        : { fg: colors.textSecondary, bg: neutralBg };
+    t === 'in' ? { fg: colors.success } : t === 'out' ? { fg: colors.warning } : { fg: colors.textSecondary };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
@@ -347,7 +354,7 @@ export default function InventoryItemScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
           </Pressable>
           <View style={styles.headerText}>
-            <Text style={styles.title} numberOfLines={1}>Detail Barang</Text>
+            <Text style={styles.title} numberOfLines={1}>Detail barang</Text>
             {item ? <Text style={styles.subtitle} numberOfLines={1}>{item.code}</Text> : null}
           </View>
         </View>
@@ -357,12 +364,12 @@ export default function InventoryItemScreen() {
         ) : error || !item ? (
           <View style={styles.centerState}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color={colors.danger} />
+              <Ionicons name="alert-circle-outline" size={28} color={colors.danger} />
             </View>
             <Text style={styles.emptyTitle}>Barang tidak bisa dibuka</Text>
             <Text style={styles.centerStateText}>{error ?? 'Barang tidak ditemukan.'}</Text>
             <PressableScale style={styles.primaryButton} onPress={() => router.replace('/staff/inventory/scan' as never)}>
-              <Text style={styles.primaryButtonText}>Scan Ulang</Text>
+              <Text style={styles.primaryButtonText}>Scan ulang</Text>
             </PressableScale>
           </View>
         ) : (
@@ -377,20 +384,10 @@ export default function InventoryItemScreen() {
               {/* Hero: siapa barangnya, ada stok atau sudah keluar, dan (bila ada) sisa gulungan sebagai bilah kemajuan. */}
               <View style={styles.card}>
                 <View style={styles.heroTop}>
-                  <View style={styles.codePill}>
-                    <Ionicons name="pricetag-outline" size={13} color={styles.accentText.color} />
-                    <Text style={styles.codePillText}>{item.code}</Text>
-                  </View>
-                  <View style={[styles.statusBadge, item.status === 'in_stock' ? styles.statusInStock : styles.statusOut]}>
-                    <Ionicons
-                      name={item.status === 'in_stock' ? 'checkmark-circle' : 'arrow-up-circle'}
-                      size={14}
-                      color={item.status === 'in_stock' ? colors.success : colors.textSecondary}
-                    />
-                    <Text style={[styles.statusText, { color: item.status === 'in_stock' ? colors.success : colors.textSecondary }]}>
-                      {item.status === 'in_stock' ? 'Ada Stok' : 'Sudah Keluar'}
-                    </Text>
-                  </View>
+                  <Text style={styles.codePillText}>{item.code}</Text>
+                  <Text style={[styles.statusText, { color: item.status === 'in_stock' ? colors.success : colors.textMuted }]}>
+                    {item.status === 'in_stock' ? 'Ada stok' : 'Sudah keluar'}
+                  </Text>
                 </View>
                 <Text style={styles.nameText}>{item.name}</Text>
                 {item.category ? <Text style={styles.categoryText}>{item.category}</Text> : null}
@@ -398,9 +395,6 @@ export default function InventoryItemScreen() {
                 {item.scroll_code ? (
                   <View style={styles.scrollBox}>
                     <View style={styles.scrollBoxTop}>
-                      <View style={styles.scrollIcon}>
-                        <Ionicons name="barcode-outline" size={18} color={colors.textSecondary} />
-                      </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.scrollCodeText}>Gulungan {item.scroll_code.code}</Text>
                         <Text style={styles.scrollCodeMeta}>
@@ -430,7 +424,7 @@ export default function InventoryItemScreen() {
               {item.scroll_code?.total_length_meters !== null && item.scroll_code?.status !== 'used' && !actionsBlocked && (
                 usageFormOpen ? (
                   <View style={styles.card}>
-                    <Text style={styles.formTitle}>Catat Pemakaian</Text>
+                    <Text style={styles.formTitle}>Catat pemakaian</Text>
                     <View style={styles.field}>
                       <Text style={styles.fieldLabel}>Meter dipakai</Text>
                       <TextInput
@@ -458,7 +452,7 @@ export default function InventoryItemScreen() {
                     <View style={styles.field}>
                       <Text style={styles.fieldLabel}>Nomor SPK</Text>
                       <Text style={styles.helperText}>
-                        Wajib. Ketik nomornya, atau pilih dari daftar lewat tanda panah. Kalau roll ini ternyata cacat, pekerjaan yang memakainya ikut ketahuan.
+                        Wajib. Pilih dari daftar.
                       </Text>
                       <SpkPicker
                         number={usageSpkNumber}
@@ -466,9 +460,29 @@ export default function InventoryItemScreen() {
                         linked={usageSpk}
                         onPick={pickUsageSpk}
                         endpoint={`/api/staff/inventory/${encodeURIComponent(code)}/spks`}
+                        pickOnly
                         colors={colors}
                       />
                     </View>
+
+                    {failureOptions.length > 0 ? (
+                      <View style={styles.field}>
+                        <Text style={styles.fieldLabel}>Gagal pasang (opsional)</Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          {failureOptions.map((f) => (
+                            <Pressable
+                              key={f.id}
+                              style={{ maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: failureId === f.id ? colors.accent : isDark ? colors.surface : '#ffffff', borderWidth: StyleSheet.hairlineWidth, borderColor: failureId === f.id ? colors.accent : isDark ? colors.border : '#e8e8ee' }}
+                              onPress={() => setFailureId((current) => (current === f.id ? null : f.id))}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: failureId === f.id }}
+                            >
+                              <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: '600', lineHeight: 18, textAlign: 'center', color: failureId === f.id ? '#ffffff' : colors.textSecondary }}>{f.part}{f.booking_number ? ` · ${f.booking_number}` : ''}{f.responsible?.name ? ` · ${f.responsible.name}` : ''}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                    ) : null}
 
                     <View style={styles.field}>
                       <Text style={styles.fieldLabel}>Potongan sisa disimpan (opsional)</Text>
@@ -499,8 +513,7 @@ export default function InventoryItemScreen() {
                   </View>
                 ) : (
                   <PressableScale style={styles.secondaryButton} onPress={openUsageForm} accessibilityRole="button">
-                    <Ionicons name="cut-outline" size={20} color={colors.textPrimary} />
-                    <Text style={styles.secondaryButtonText}>Catat Pemakaian (Meter)</Text>
+                    <Text style={styles.secondaryButtonText}>Catat pemakaian meter</Text>
                   </PressableScale>
                 )
               )}
@@ -547,7 +560,7 @@ export default function InventoryItemScreen() {
                               <Text style={styles.cancelButtonText}>Batal</Text>
                             </PressableScale>
                             <PressableScale style={[styles.primaryButton, { flex: 1 }, savingOffcut && styles.disabled]} onPress={handleUseOffcut} disabled={savingOffcut}>
-                              {savingOffcut ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryButtonText}>Pakai Potongan</Text>}
+                              {savingOffcut ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryButtonText}>Pakai potongan</Text>}
                             </PressableScale>
                           </View>
                         </View>
@@ -559,7 +572,6 @@ export default function InventoryItemScreen() {
 
               {item.scroll_code && item.scroll_code.total_length_meters === null && item.scroll_code.status !== 'used' ? (
                 <View style={styles.noticeBox}>
-                  <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
                   <Text style={styles.noticeText}>
                     Total Panjang gulungan ini belum diisi, jadi pemakaian meter belum bisa dicatat. Minta admin mengisinya di menu Kode Gulungan.
                   </Text>
@@ -568,15 +580,14 @@ export default function InventoryItemScreen() {
 
               {item.scroll_code?.status === 'allocated' && !usageFormOpen && !actionsBlocked ? (
                 <PressableScale style={[styles.secondaryButton, markingUsed && styles.disabled]} onPress={handleMarkUsed} disabled={markingUsed} accessibilityRole="button">
-                  {markingUsed ? <ActivityIndicator color={colors.textPrimary} /> : <Ionicons name="checkmark-done-outline" size={20} color={colors.textPrimary} />}
-                  <Text style={styles.secondaryButtonText}>{markingUsed ? 'Memproses...' : 'Tandai Habis'}</Text>
+                  {markingUsed ? <ActivityIndicator color={colors.textPrimary} /> : null}
+                  <Text style={styles.secondaryButtonText}>{markingUsed ? 'Memproses...' : 'Tandai habis'}</Text>
                 </PressableScale>
               ) : null}
 
               {/* Catat masuk/keluar dihapus dari aplikasi (2026-11-23): alokasi produk PPF/WF hanya lewat panel admin. */}
               {actionsBlocked ? (
                 <View style={styles.noticeBox}>
-                  <Ionicons name="lock-closed-outline" size={18} color={colors.textSecondary} />
                   <Text style={styles.noticeText}>
                     {!canModify
                       ? 'Akun ini hanya bisa melihat data barang. Hubungi admin kalau perlu mencatat pemakaian.'
@@ -590,9 +601,6 @@ export default function InventoryItemScreen() {
                   <Text style={styles.sectionLabel}>Riwayat pemakaian meter</Text>
                   {item.scroll_code.usages.map((u) => (
                     <View key={u.id} style={styles.historyRow}>
-                      <View style={[styles.historyIcon, { backgroundColor: colors.warningBg }]}>
-                        <Ionicons name="cut-outline" size={18} color={colors.warning} />
-                      </View>
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.historyText}>
                           {parseFloat(u.meters).toLocaleString('id-ID')} meter{u.user ? ` · ${u.user.name}` : ''}
@@ -608,7 +616,6 @@ export default function InventoryItemScreen() {
               <Text style={styles.sectionLabel}>Riwayat terbaru</Text>
               {item.movements.length === 0 ? (
                 <View style={styles.noticeBox}>
-                  <Ionicons name="swap-vertical-outline" size={18} color={colors.textSecondary} />
                   <Text style={styles.noticeText}>Belum ada riwayat keluar/masuk untuk barang ini.</Text>
                 </View>
               ) : (
@@ -617,20 +624,15 @@ export default function InventoryItemScreen() {
                     const tone = movementTone(m.type);
                     return (
                       <View key={m.id} style={[styles.historyRow, m.reversed_at ? { opacity: 0.55 } : null]}>
-                        <View style={[styles.historyIcon, { backgroundColor: tone.bg }]}>
-                          <Ionicons name={m.type === 'in' ? 'arrow-down' : m.type === 'out' ? 'arrow-up' : 'arrow-undo'} size={18} color={tone.fg} />
-                        </View>
                         <View style={{ flex: 1, gap: 2 }}>
                           <Text style={[styles.historyText, m.reversed_at ? { textDecorationLine: 'line-through' } : null]}>
-                            {m.type === 'in' ? 'Masuk' : m.type === 'out' ? 'Keluar' : 'Koreksi'}
+                            <Text style={{ color: tone.fg }}>{m.type === 'in' ? 'Masuk' : m.type === 'out' ? 'Keluar' : 'Koreksi'}</Text>
                             {m.destination_store ? ` · ke ${m.destination_store.name}` : ''}
                             {m.user ? ` · ${m.user.name}` : ''}
                           </Text>
                           {m.note ? <Text style={styles.historyNote}>{m.note}</Text> : null}
                           {m.reversed_at ? (
-                            <View style={styles.reversedPill}>
-                              <Text style={styles.reversedText}>Dibatalkan{m.reversed_reason ? `: ${m.reversed_reason}` : ''}</Text>
-                            </View>
+                            <Text style={styles.reversedText}>Dibatalkan{m.reversed_reason ? `: ${m.reversed_reason}` : ''}</Text>
                           ) : null}
                           <Text style={styles.historyDate}>{formatDateTime(m.created_at)}</Text>
                         </View>
@@ -656,104 +658,93 @@ export default function InventoryItemScreen() {
 }
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     accentText: { color: accentText },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    roundButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     roundButtonAccent: { backgroundColor: colors.accentSoft, borderColor: 'transparent' },
     headerText: { flex: 1, gap: 2 },
-    title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.8, color: colors.textPrimary },
+    title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     subtitle: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
     scrollContent: { paddingHorizontal: 20, paddingTop: spacing.xs, paddingBottom: spacing.xl },
     scrollInner: { gap: spacing.md },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: 60 },
     centerStateText: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
 
-    card: { padding: 18, borderRadius: 24, backgroundColor: card, borderWidth: 1, borderColor: line, gap: spacing.md, ...shadow },
+    card: { padding: 18, borderRadius: 22, backgroundColor: card, ...hair, gap: spacing.md },
 
     heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    codePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    codePillText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3, color: accentText },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
-    statusInStock: { backgroundColor: colors.successBg },
-    // "Sudah Keluar" adalah keadaan normal, bukan galat: netral, tidak merah.
-    statusOut: { backgroundColor: chip },
-    statusText: { fontSize: 12, fontWeight: '800' },
-    nameText: { fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    codePillText: { fontSize: 13, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    // "Sudah keluar" adalah keadaan normal, bukan galat: netral, tidak merah.
+    statusText: { fontSize: 13, fontWeight: '600' },
+    nameText: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary },
     categoryText: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textSecondary, marginTop: -8 },
 
-    scrollBox: { padding: 14, borderRadius: 18, backgroundColor: chip, gap: spacing.sm + 2 },
+    scrollBox: { padding: 14, borderRadius: 16, backgroundColor: screenBg, ...hair, gap: spacing.sm + 2 },
     scrollBoxTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
-    scrollIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: card },
-    scrollCodeText: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
+    scrollCodeText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
     scrollCodeMeta: { fontSize: 12.5, fontWeight: '500', color: colors.textSecondary, marginTop: 1 },
     progressTrack: { height: 8, borderRadius: 4, backgroundColor: isDark ? colors.border : '#dcdce4', overflow: 'hidden' },
     progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
 
-    secondaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: radius.pill, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    secondaryButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
+    secondaryButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 16, backgroundColor: card, ...hair },
+    secondaryButtonText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     primaryButton: {
-      height: 52, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent,
-      shadowColor: colors.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 16, elevation: 3,
+      height: 52, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.accent,
     },
-    primaryButtonText: { fontSize: fontSize.sm, fontWeight: '700', color: '#ffffff' },
+    primaryButtonText: { fontSize: fontSize.sm, fontWeight: '600', color: '#ffffff' },
     disabled: { opacity: 0.6 },
     disabledStrong: { opacity: 0.35 },
 
     offcutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
-    offcutTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
-    offcutUseButton: { paddingHorizontal: 16, height: 36, borderRadius: radius.pill, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-    offcutUseText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.accent },
+    offcutTitle: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
+    offcutUseButton: { paddingHorizontal: 16, height: 36, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText, alignItems: 'center', justifyContent: 'center' },
+    offcutUseText: { fontSize: fontSize.sm, fontWeight: '600', color: accentText },
     offcutForm: { paddingBottom: spacing.sm },
-    noticeBox: { flexDirection: 'row', gap: spacing.sm, padding: 14, borderRadius: 18, backgroundColor: chip },
+    noticeBox: { flexDirection: 'row', gap: spacing.sm, padding: 14, borderRadius: 16, backgroundColor: card, ...hair },
     noticeText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 19, color: colors.textSecondary },
 
-    formTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary },
+    formTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     field: { gap: 6 },
-    fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+    fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
     helperText: { fontSize: 12, fontWeight: '500', color: colors.textMuted, lineHeight: 18 },
-    input: { minHeight: 50, borderRadius: 18, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: chip },
+    input: { minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, backgroundColor: screenBg, ...hair },
     errorText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.danger },
     formActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     cancelButton: { paddingHorizontal: spacing.lg, height: 52, alignItems: 'center', justifyContent: 'center' },
-    cancelButtonText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '700' },
+    cancelButtonText: { color: colors.textSecondary, fontSize: fontSize.sm, fontWeight: '600' },
 
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    chip: { height: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    chipActive: { backgroundColor: colors.accent },
-    chipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    chip: { height: 38, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: card, ...hair },
+    chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     chipTextActive: { color: '#ffffff' },
 
 
-    sectionLabel: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, color: colors.textMuted, marginTop: spacing.sm, marginLeft: 4 },
-    historyRow: { flexDirection: 'row', gap: spacing.sm + 4, padding: 14, borderRadius: 22, backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    historyIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    historyText: { fontSize: fontSize.sm, fontWeight: '800', letterSpacing: -0.1, color: colors.textPrimary },
+    sectionLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: spacing.sm, marginLeft: 4 },
+    historyRow: { flexDirection: 'row', gap: spacing.sm + 4, padding: 16, borderRadius: 22, backgroundColor: card, ...hair },
+    historyText: { fontSize: fontSize.sm, fontWeight: '600', letterSpacing: -0.1, color: colors.textPrimary },
     historyNote: { fontSize: 12.5, color: colors.textSecondary, lineHeight: 18 },
     historyDate: { fontSize: 11.5, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    reversedPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.dangerBg },
-    reversedText: { fontSize: 12, fontWeight: '700', color: colors.danger },
-    loadMoreButton: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: radius.pill, backgroundColor: chip },
-    loadMoreText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    reversedText: { fontSize: 12.5, fontWeight: '600', color: colors.danger },
+    loadMoreButton: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: card, ...hair },
+    loadMoreText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
 
-    footer: { flexDirection: 'row', gap: spacing.sm + 2, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: 1, borderTopColor: line },
-    actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: radius.pill },
-    actionIn: { backgroundColor: colors.success, shadowColor: colors.success, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.25, shadowRadius: 18, elevation: 4 },
-    actionOut: { backgroundColor: colors.accent, shadowColor: colors.accent, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 18, elevation: 4 },
-    actionButtonText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '700' },
+    footer: { flexDirection: 'row', gap: spacing.sm + 2, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
+    actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 16 },
+    actionIn: { backgroundColor: colors.success },
+    actionOut: { backgroundColor: colors.accent },
+    actionButtonText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '600' },
   });
 }

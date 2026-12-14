@@ -154,8 +154,8 @@ export default function QualityCheckModal({ visible, bookingId, onClose, onSubmi
               {data.latest && (
                 <View style={styles.card}>
                   <View style={styles.resultRow}>
-                    <View style={[styles.resultIcon, { backgroundColor: data.latest.passed ? colors.success : colors.danger }]}>
-                      <Ionicons name={data.latest.passed ? 'checkmark' : 'close'} size={20} color="#ffffff" />
+                    <View style={[styles.resultIcon, { borderColor: data.latest.passed ? colors.success : colors.danger }]}>
+                      <Ionicons name={data.latest.passed ? 'checkmark' : 'close'} size={20} color={data.latest.passed ? colors.success : colors.danger} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.resultTitle}>{data.latest.passed ? 'Pemeriksaan terakhir lulus' : 'Pemeriksaan terakhir belum lulus'}</Text>
@@ -205,20 +205,18 @@ export default function QualityCheckModal({ visible, bookingId, onClose, onSubmi
                               <View style={styles.choiceRow}>
                                 <Pressable
                                   onPress={() => setAnswer(item.id, { passed: true })}
-                                  style={[styles.choice, a?.passed === true && { backgroundColor: colors.success }]}
+                                  style={[styles.choice, a?.passed === true && { backgroundColor: colors.success, borderColor: colors.success }]}
                                   accessibilityRole="button"
                                   accessibilityState={{ selected: a?.passed === true }}
                                 >
-                                  <Ionicons name="checkmark" size={17} color={a?.passed === true ? '#ffffff' : colors.textMuted} />
                                   <Text style={[styles.choiceText, a?.passed === true && styles.choiceTextOn]}>Lulus</Text>
                                 </Pressable>
                                 <Pressable
                                   onPress={() => setAnswer(item.id, { passed: false })}
-                                  style={[styles.choice, a?.passed === false && { backgroundColor: colors.danger }]}
+                                  style={[styles.choice, a?.passed === false && { backgroundColor: colors.danger, borderColor: colors.danger }]}
                                   accessibilityRole="button"
                                   accessibilityState={{ selected: a?.passed === false }}
                                 >
-                                  <Ionicons name="close" size={17} color={a?.passed === false ? '#ffffff' : colors.textMuted} />
                                   <Text style={[styles.choiceText, a?.passed === false && styles.choiceTextOn]}>Tidak lulus</Text>
                                 </Pressable>
                               </View>
@@ -268,7 +266,7 @@ export default function QualityCheckModal({ visible, bookingId, onClose, onSubmi
                 style={[styles.submit, !canSubmit && { opacity: 0.4 }]}
                 accessibilityRole="button"
               >
-                {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Kirim Hasil QC</Text>}
+                {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Kirim hasil QC</Text>}
               </Pressable>
             </View>
           )}
@@ -279,49 +277,47 @@ export default function QualityCheckModal({ visible, bookingId, onClose, onSubmi
 }
 
 const createStyles = (colors: typeof darkColors, isDark: boolean) => {
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    closeBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    title: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    closeBtn: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    title: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: 12 },
-    errorIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerBg },
+    errorIcon: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center', ...hair },
     errorText: { fontSize: fontSize.sm + 1, fontWeight: '500', lineHeight: 22, textAlign: 'center', color: colors.textSecondary },
-    retry: { height: 46, paddingHorizontal: spacing.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    retry: { height: 48, paddingHorizontal: spacing.lg, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     retryText: { fontSize: fontSize.sm + 1, fontWeight: '700', color: '#ffffff' },
     body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 32, gap: 18 },
-    card: { borderRadius: 26, paddingHorizontal: 18, paddingVertical: 6, backgroundColor: card, ...shadow },
+    card: { borderRadius: 22, paddingHorizontal: 18, paddingVertical: 6, backgroundColor: card, ...hair },
     resultRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-    resultIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    resultTitle: { fontSize: 15.5, fontWeight: '800', color: colors.textPrimary },
+    resultIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+    resultTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
     byline: { marginTop: 2, fontSize: 13, fontWeight: '500', color: colors.textMuted },
     failedItem: { paddingBottom: 12, fontSize: 13.5, lineHeight: 20, color: colors.textSecondary },
     muted: { paddingVertical: 12, fontSize: 13.5, lineHeight: 20, fontWeight: '500', color: colors.textMuted },
     progressWrap: { gap: 8 },
-    progressText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
-    progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: chip },
-    progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-    sectionTitle: { marginBottom: 10, marginLeft: 4, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
+    progressText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: chip },
+    progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+    sectionTitle: { marginBottom: 10, marginLeft: 4, fontSize: 14, fontWeight: '600', color: colors.textSecondary },
     item: { gap: 12, paddingVertical: 16 },
     itemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
-    itemLabel: { fontSize: 15, fontWeight: '700', lineHeight: 21, color: colors.textPrimary },
+    itemLabel: { fontSize: 15, fontWeight: '600', lineHeight: 21, color: colors.textPrimary },
     choiceRow: { flexDirection: 'row', gap: 10 },
-    choice: { flex: 1, height: 46, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: chip },
-    choiceText: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    choice: { flex: 1, height: 46, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 14, ...hair },
+    choiceText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
     choiceTextOn: { color: '#ffffff' },
-    input: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, backgroundColor: chip, fontSize: fontSize.sm + 1, color: colors.textPrimary },
+    input: { minHeight: 50, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: card, ...hair, fontSize: fontSize.sm + 1, color: colors.textPrimary },
     notesInput: { minHeight: 104, lineHeight: 22, backgroundColor: card },
-    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, gap: 10, backgroundColor: screenBg },
+    footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8, gap: 10, backgroundColor: screenBg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     footerHint: { textAlign: 'center', fontSize: 13, fontWeight: '600', color: colors.textMuted },
-    submit: { height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.accent },
-    submitText: { color: '#ffffff', fontWeight: '800', fontSize: fontSize.base },
+    submit: { height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.accent },
+    submitText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.base },
   });
 };

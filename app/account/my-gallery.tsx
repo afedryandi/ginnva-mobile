@@ -190,7 +190,7 @@ export default function MyGalleryScreen() {
           </View>
           <Text style={styles.centerStateTitle}>Belum ada foto</Text>
           <Text style={styles.centerStateText}>
-            Foto progress instalasi mobilmu akan muncul di sini setelah admin toko mengirimkannya.
+            Foto progress pengerjaan mobilmu akan muncul di sini setelah admin toko mengirimkannya.
           </Text>
         </View>
       ) : (

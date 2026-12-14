@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -42,7 +42,8 @@ export default function TabsLayout() {
     elevation: 0,
     paddingTop: 6,
     paddingBottom: bottomPad,
-    height: 54 + bottomPad,
+    // Web: 58 (bukan 54) supaya ikon 32 + label 14 + jarak 2 muat; Android sudah pas dengan 54, jadi tidak diubah.
+    height: (Platform.OS === 'web' ? 58 : 54) + bottomPad,
   });
 
   const icon = (outline: IconName, filled: IconName, palette: typeof darkColors = colors) =>
@@ -59,7 +60,12 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: barStyle(colors),
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+        // Hanya web: tinggi baris label terukur 24 dan item tab punya padding 5 atas-bawah, sehingga label terpotong di preview browser.
+        // Android sudah tampil benar (dikonfirmasi pemilik), jadi gayanya sengaja tidak disentuh.
+        tabBarLabelStyle: Platform.OS === 'web'
+          ? { fontSize: 11, lineHeight: 14, fontWeight: '700', marginTop: 2 }
+          : { fontSize: 11, fontWeight: '700', marginTop: 2 },
+        tabBarItemStyle: Platform.OS === 'web' ? { paddingVertical: 0 } : undefined,
       }}
     >
       <Tabs.Screen

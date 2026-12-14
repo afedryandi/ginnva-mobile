@@ -83,10 +83,10 @@ export default function StaffPoliciesScreen() {
 
   const accept = useCallback(
     (policy: PolicyRecord) => {
-      Alert.alert('Terima Dokumen', `Saya sudah membaca dan menerima "${policy.title}".`, [
+      Alert.alert('Terima dokumen', `Saya sudah membaca dan menerima "${policy.title}".`, [
         { text: 'Batal', style: 'cancel' },
         {
-          text: 'Saya Terima',
+          text: 'Saya terima',
           onPress: async () => {
             setAcceptingId(policy.id);
             try {
@@ -111,7 +111,7 @@ export default function StaffPoliciesScreen() {
         <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Kembali">
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>Peraturan & Kebijakan</Text>
+        <Text style={styles.headerTitle} numberOfLines={2}>Peraturan & Kebijakan</Text>
       </View>
 
       {loading ? (
@@ -134,9 +134,7 @@ export default function StaffPoliciesScreen() {
               ) : null}
               {pendingCount > 0 ? (
                 <View style={styles.pendingBanner}>
-                  <View style={styles.pendingBannerIcon}>
-                    <Ionicons name="alert-circle-outline" size={20} color={colors.warning} />
-                  </View>
+                  <View style={styles.pendingDot} />
                   <Text style={styles.pendingBannerText}>{pendingCount} dokumen menunggu dibaca dan diterima</Text>
                 </View>
               ) : null}
@@ -159,6 +157,7 @@ export default function StaffPoliciesScreen() {
                   <Text style={styles.category} numberOfLines={1}>{item.category_label}{item.version ? ` · ${item.version}` : ''}</Text>
                   {isPending(item) ? (
                     <View style={styles.pendingTag}>
+                      <View style={styles.pendingDot} />
                       <Text style={styles.pendingTagText}>Perlu diterima</Text>
                     </View>
                   ) : null}
@@ -176,16 +175,14 @@ export default function StaffPoliciesScreen() {
                 {item.file_url ? (
                   <Pressable style={styles.openButton} onPress={() => openDocument(item)} accessibilityRole="button">
                     <Ionicons name="document-text-outline" size={18} color={accentText} />
-                    <Text style={styles.openButtonText}>Buka Dokumen (PDF)</Text>
+                    <Text style={styles.openButtonText}>Buka dokumen (PDF)</Text>
                   </Pressable>
                 ) : null}
 
                 {item.requires_acknowledgment ? (
                   item.acknowledged_at ? (
                     <View style={styles.doneBadge}>
-                      <View style={styles.doneIcon}>
-                        <Ionicons name="checkmark" size={14} color="#ffffff" />
-                      </View>
+                      <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                       <Text style={styles.doneText}>Diterima {formatDate(item.acknowledged_at)}</Text>
                     </View>
                   ) : (
@@ -200,7 +197,7 @@ export default function StaffPoliciesScreen() {
                           <ActivityIndicator size="small" color="#ffffff" />
                         ) : (
                           <Text style={styles.acceptButtonText}>
-                            {needsOpen ? 'Buka dokumen dulu untuk menerima' : 'Saya Sudah Baca & Terima'}
+                            {needsOpen ? 'Buka dokumen dulu untuk menerima' : 'Saya sudah baca dan terima'}
                           </Text>
                         )}
                       </Pressable>
@@ -218,51 +215,48 @@ export default function StaffPoliciesScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const border = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
     listContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.xxl, flexGrow: 1, gap: 14 },
-    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 20, padding: spacing.md, marginBottom: 14 },
+    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 16, padding: spacing.md, marginBottom: 14 },
     errorText: { color: colors.danger, fontSize: fontSize.sm, fontWeight: '600' },
     emptyState: { alignItems: 'center', paddingVertical: 64, gap: 14 },
-    emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
+    emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
     emptyText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted },
 
-    pendingBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 14, borderRadius: 24, backgroundColor: colors.warningBg },
-    pendingBannerIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: card },
-    pendingBannerText: { flex: 1, fontSize: 14, fontWeight: '700', lineHeight: 20, color: colors.warning },
+    pendingBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 14, borderRadius: 20, backgroundColor: card, ...border },
+    pendingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.warning },
+    pendingBannerText: { flex: 1, fontSize: 14, fontWeight: '600', lineHeight: 20, color: colors.textPrimary },
 
-    card: { gap: 6, padding: 20, borderRadius: 28, backgroundColor: card, ...shadow },
-    cardInactive: { opacity: 0.7 },
-    tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
-    category: { flexShrink: 1, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    pendingTag: { paddingHorizontal: 10, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.warningBg },
-    pendingTagText: { color: colors.warning, fontSize: 11.5, fontWeight: '800' },
+    card: { gap: 6, padding: 20, borderRadius: 24, backgroundColor: card, ...border },
+    cardInactive: { opacity: 0.65 },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginBottom: 2 },
+    category: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
+    pendingTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    pendingTagText: { color: colors.warning, fontSize: 12.5, fontWeight: '600' },
     inactiveTag: { paddingHorizontal: 10, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
-    inactiveTagText: { color: colors.textMuted, fontSize: 11.5, fontWeight: '800' },
-    title: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, lineHeight: 24, color: colors.textPrimary },
+    inactiveTagText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+    title: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, lineHeight: 24, color: colors.textPrimary },
     meta: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
     description: { marginTop: 4, fontSize: 14, lineHeight: 21, color: colors.textSecondary },
 
-    openButton: { height: 50, marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    openButtonText: { fontSize: 14.5, fontWeight: '800', color: accentText },
-    doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-    doneIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
-    doneText: { fontSize: 13.5, fontWeight: '700', color: colors.success },
-    acceptButton: { height: 52, marginTop: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    acceptButtonText: { fontSize: 15, fontWeight: '800', color: '#ffffff' },
+    openButton: { height: 50, marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, ...border },
+    openButtonText: { fontSize: 14.5, fontWeight: '600', color: accentText },
+    doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+    doneText: { fontSize: 13.5, fontWeight: '600', color: colors.success },
+    acceptButton: { height: 52, marginTop: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    acceptButtonText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
     acceptButtonDisabled: { opacity: 0.4 },
   });
 }

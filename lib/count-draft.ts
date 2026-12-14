@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { staffApiFetch } from './staff-api';
 
 /**
  * Draf hitung stok (layar Hitung Bahan Baku / Barang Habis Pakai) yang disimpan di perangkat sampai hasilnya dikirim.
@@ -95,4 +96,42 @@ export async function loadCountDraft(ownerId: number, kind: CountKind): Promise<
 export function mergeDraftRows(draftRows: DraftRow[], current: DraftRow[]): DraftRow[] {
   const known = new Set(draftRows.map((r) => r.id));
   return [...draftRows, ...current.filter((r) => !known.has(r.id))];
+}
+
+/**
+ * Draf di server (opsional, hanya saat staf menekan "Simpan dan lanjut nanti"): bisa dilanjutkan dari HP lain. Semua fungsi di bawah
+ * mengembalikan null/false saat gagal (mis. tanpa jaringan) dan tidak pernah melempar, jadi draf lokal tetap jadi pegangan utama.
+ */
+export async function fetchServerDraft(ownerId: number, kind: CountKind): Promise<CountDraft | null> {
+  try {
+    const res = await staffApiFetch<{ data: { store_id: number | null; rows: DraftRow[]; saved_at: string } | null }>(`/api/staff/stock-count-draft?kind=${kind}`);
+    const d = res.data;
+    if (!d || !Array.isArray(d.rows) || d.rows.length === 0) return null;
+    const savedAt = new Date(d.saved_at).getTime();
+    if (!Number.isFinite(savedAt) || Date.now() - savedAt > DRAFT_MAX_AGE_MS) return null;
+
+    return { v: 1, ownerId, kind, storeId: typeof d.store_id === 'number' ? d.store_id : null, rows: d.rows, savedAt };
+  } catch {
+    return null;
+  }
+}
+
+export async function pushServerDraft(draft: Omit<CountDraft, 'v' | 'savedAt'>): Promise<boolean> {
+  try {
+    await staffApiFetch('/api/staff/stock-count-draft', {
+      method: 'PUT',
+      body: JSON.stringify({ kind: draft.kind, store_id: draft.storeId, rows: draft.rows }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearServerDraft(kind: CountKind): Promise<void> {
+  try {
+    await staffApiFetch(`/api/staff/stock-count-draft?kind=${kind}`, { method: 'DELETE' });
+  } catch {
+    // Draf di server yang tertinggal akan kedaluwarsa sendiri.
+  }
 }

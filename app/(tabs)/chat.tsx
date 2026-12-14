@@ -3,7 +3,7 @@
  *
  * Hub tab "Asisten" — dipecah jadi 2 pilihan sesuai arahan product owner:
  * 1. Asisten AI (app/assistant/ai.tsx) — chatbot produk/garansi/FAQ.
- * 2. Chat dengan Toko — percakapan + progress instalasi per booking
+ * 2. Chat dengan Toko — percakapan + progress pengerjaan per booking
  *    (app/booking/[id]/chat.tsx). Kalau customer cuma punya SATU booking
  *    aktif (non-cancelled), langsung diarahkan ke chat booking itu —
  *    bukan ke daftar Booking Saya dulu — supaya "Chat dengan Toko" benar-
@@ -101,8 +101,8 @@ export default function AssistantHubScreen() {
                 <Ionicons name="chatbubbles-outline" size={26} color={colors.accent} />
               </View>
             </View>
-            <Text style={styles.cardTitle}>Chat Booking Instalasi</Text>
-            <Text style={styles.cardSubtitle}>Lihat progress instalasi dan chat langsung dengan toko tempat bookingmu.</Text>
+            <Text style={styles.cardTitle}>Chat Booking</Text>
+            <Text style={styles.cardSubtitle}>Lihat progress pengerjaan dan chat langsung dengan toko tempat bookingmu.</Text>
             <View style={styles.cardAction}>
               {checkingBookings ? (
                 <ActivityIndicator size="small" color={colors.accent} />

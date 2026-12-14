@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, Alert, Linking, RefreshControl, Platform, Switch } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { View, ScrollView, Pressable, StyleSheet, Alert, Linking, RefreshControl, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -321,11 +322,9 @@ export default function AccountScreen() {
               <Ionicons name={theme === 'dark' ? 'moon-outline' : 'sunny-outline'} size={18} color={colors.accent} />
             </View>
             <Text style={styles.menuLabel}>Mode Gelap</Text>
-            <Switch
+            <Toggle
               value={theme === 'dark'}
               onValueChange={toggleTheme}
-              trackColor={{ false: colors.borderStrong, true: colors.accent }}
-              thumbColor="#ffffff"
             />
           </View>
         </View>

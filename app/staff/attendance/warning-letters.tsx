@@ -143,9 +143,7 @@ export default function StaffWarningLettersScreen() {
                       <Text style={[styles.levelBadgeText, { color: colors[meta.color] }]}>{meta.label}</Text>
                     </View>
                     {item.status && item.status !== 'Dibatalkan' ? (
-                      <View style={[styles.statusBadge, item.status === 'Berlaku' ? styles.statusActive : styles.statusExpired]}>
-                        <Text style={[styles.statusText, item.status === 'Berlaku' ? { color: colors.success } : { color: colors.textMuted }]}>{item.status}</Text>
-                      </View>
+                      <Text style={[styles.statusText, item.status === 'Berlaku' ? { color: colors.success } : { color: colors.textMuted }]}>{item.status}</Text>
                     ) : null}
                     {unread ? (
                       <View style={styles.unreadBadge}>
@@ -196,9 +194,7 @@ export default function StaffWarningLettersScreen() {
 
                 {item.acknowledged_at ? (
                   <View style={styles.ackDoneRow}>
-                    <View style={styles.ackDoneIcon}>
-                      <Ionicons name="checkmark" size={14} color="#ffffff" />
-                    </View>
+                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                     <Text style={styles.ackDoneText}>Sudah dibaca {formatDate(item.acknowledged_at)}</Text>
                   </View>
                 ) : item.cancelled_at ? null : (
@@ -213,7 +209,7 @@ export default function StaffWarningLettersScreen() {
                     ) : (
                       <Ionicons name="checkmark-outline" size={18} color="#ffffff" />
                     )}
-                    <Text style={styles.ackBtnText}>Tandai Sudah Dibaca</Text>
+                    <Text style={styles.ackBtnText}>Tandai sudah dibaca</Text>
                   </Pressable>
                 )}
               </View>
@@ -227,61 +223,55 @@ export default function StaffWarningLettersScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const border = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
     listContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.xxl, flexGrow: 1, gap: 14 },
-    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 20, padding: spacing.md, marginBottom: 14 },
+    errorBox: { backgroundColor: colors.dangerBg, borderRadius: 16, padding: spacing.md, marginBottom: 14 },
     errorText: { color: colors.danger, fontSize: fontSize.sm, fontWeight: '600' },
 
-    card: { gap: 6, padding: 20, borderRadius: 28, backgroundColor: card, ...shadow },
-    cardCancelled: { opacity: 0.75 },
+    card: { gap: 6, padding: 20, borderRadius: 24, backgroundColor: card, ...border },
+    cardCancelled: { opacity: 0.7 },
     cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-    badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, flexWrap: 'wrap' },
-    levelBadge: { paddingHorizontal: 14, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    levelBadgeText: { fontSize: 13, fontWeight: '800' },
-    statusBadge: { paddingHorizontal: 12, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    statusActive: { backgroundColor: colors.successBg },
-    statusExpired: { backgroundColor: chip },
-    statusText: { fontSize: 12.5, fontWeight: '700' },
-    unreadBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: colors.accentSoft },
-    unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
-    unreadText: { fontSize: 12.5, fontWeight: '800', color: accentText },
+    badgeRow: { flexDirection: 'row', alignItems: 'center', columnGap: 12, rowGap: 4, flexShrink: 1, flexWrap: 'wrap' },
+    levelBadge: { paddingHorizontal: 12, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    levelBadgeText: { fontSize: 13, fontWeight: '700' },
+    statusText: { fontSize: 13, fontWeight: '600' },
+    unreadBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    unreadText: { fontSize: 13, fontWeight: '600', color: accentText },
 
-    cardNumber: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, color: colors.textMuted },
+    cardNumber: { fontSize: 13, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
     cardReason: { fontSize: 17, fontWeight: '700', lineHeight: 24, letterSpacing: -0.2, color: colors.textPrimary },
 
-    cancelledBox: { marginTop: 4, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    cancelledText: { fontSize: 13.5, lineHeight: 20, fontWeight: '600', color: colors.danger },
+    cancelledBox: { marginTop: 4, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    cancelledText: { fontSize: 13.5, lineHeight: 20, fontWeight: '500', color: colors.danger },
 
-    metaBox: { gap: 10, marginTop: 10, padding: 16, borderRadius: 20, backgroundColor: chip },
+    metaBox: { gap: 10, marginTop: 12, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     metaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
     metaLabel: { fontSize: 13.5, fontWeight: '500', color: colors.textMuted },
-    metaValue: { flexShrink: 1, fontSize: 13.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    metaValue: { flexShrink: 1, fontSize: 13.5, fontWeight: '600', color: colors.textPrimary, textAlign: 'right', fontVariant: ['tabular-nums'] },
 
-    attachmentLink: { height: 48, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    attachmentLinkText: { fontSize: 14.5, fontWeight: '800', color: accentText },
+    attachmentLink: { height: 48, marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 18, ...border },
+    attachmentLinkText: { fontSize: 14.5, fontWeight: '600', color: accentText },
 
-    ackDoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-    ackDoneIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
-    ackDoneText: { fontSize: 13.5, fontWeight: '700', color: colors.success },
-    ackBtn: { height: 52, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, backgroundColor: colors.accent },
-    ackBtnText: { fontSize: 15, fontWeight: '800', color: '#ffffff' },
+    ackDoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+    ackDoneText: { fontSize: 13.5, fontWeight: '600', color: colors.success },
+    ackBtn: { height: 52, marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, backgroundColor: colors.accent },
+    ackBtnText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
 
     emptyState: { alignItems: 'center', paddingVertical: 64, gap: 14 },
-    emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.successBg },
+    emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.successBg },
     emptyText: { fontSize: fontSize.sm + 1, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
   });
 }

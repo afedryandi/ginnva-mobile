@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Modal, TextInput, Alert, ScrollView, Switch } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { View, Text, Pressable, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Modal, TextInput, Alert, ScrollView } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -74,7 +75,7 @@ const SUBMIT_TYPES: { value: 'raw_material' | 'other'; label: string }[] = [
 ];
 
 const STATUS_META: Record<PurchaseRequestRecord['status'], { label: string; color: keyof typeof darkColors; bg: keyof typeof darkColors }> = {
-  pending: { label: 'Menunggu Persetujuan', color: 'warning', bg: 'warningBg' },
+  pending: { label: 'Menunggu persetujuan', color: 'warning', bg: 'warningBg' },
   approved: { label: 'Disetujui', color: 'success', bg: 'successBg' },
   rejected: { label: 'Ditolak', color: 'danger', bg: 'dangerBg' },
   fulfilled: { label: 'Terpenuhi', color: 'textMuted', bg: 'surface' },
@@ -391,23 +392,21 @@ export default function StaffPurchaseRequestsScreen() {
           <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={2}>Permohonan Pembelian</Text>
+          <Text style={styles.title} numberOfLines={2}>Permohonan pembelian</Text>
         </View>
         {canCreate ? (
           <Pressable onPress={openModal} style={styles.addButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ajukan permohonan pembelian">
-            <Ionicons name="add" size={26} color="#ffffff" />
+            <Ionicons name="add" size={24} color="#ffffff" />
           </Pressable>
         ) : null}
       </View>
 
-      {/* Filter: pola tab yang sama dengan halaman Bahan Baku (tab selebar layar, garis aksen di bawah tab terpilih). */}
       <View style={styles.tabs}>
-        {([['all', 'Semua'], ['approved', 'Menunggu Diterima']] as const).map(([key, label]) => {
+        {([['all', 'Semua'], ['approved', 'Menunggu diterima']] as const).map(([key, label]) => {
           const active = statusFilter === key;
           return (
-            <Pressable key={key} style={styles.tab} onPress={() => setStatusFilter(key)} accessibilityRole="tab" accessibilityState={{ selected: active }}>
+            <Pressable key={key} style={[styles.tab, active && styles.tabActive]} onPress={() => setStatusFilter(key)} accessibilityRole="tab" accessibilityState={{ selected: active }}>
               <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>{label}</Text>
-              <View style={[styles.tabBar, active && styles.tabBarActive]} />
             </Pressable>
           );
         })}
@@ -428,7 +427,6 @@ export default function StaffPurchaseRequestsScreen() {
           ListHeaderComponent={
             error ? (
               <View style={styles.errorBox}>
-                <Ionicons name="alert-circle" size={18} color={colors.danger} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             ) : null
@@ -436,30 +434,20 @@ export default function StaffPurchaseRequestsScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <View style={styles.emptyIconWrap}>
-                <Ionicons name="cart-outline" size={34} color={colors.textMuted} />
+                <Ionicons name="cart-outline" size={28} color={colors.textMuted} />
               </View>
               <Text style={styles.emptyTitle}>{statusFilter === 'approved' ? 'Tidak ada yang menunggu' : 'Belum ada permohonan'}</Text>
               <Text style={styles.emptyText}>{statusFilter === 'approved' ? 'Permohonan yang sudah disetujui dan menunggu barang diterima muncul di sini.' : 'Ajukan permohonan pembelian bahan atau barang yang perlu dibeli.'}</Text>
-              {canCreate && statusFilter === 'all' ? <Button label="Ajukan Permohonan" onPress={openModal} style={styles.emptyButton} /> : null}
+              {canCreate && statusFilter === 'all' ? <Button label="Ajukan permohonan" onPress={openModal} style={styles.emptyButton} /> : null}
             </View>
           }
           renderItem={({ item }) => {
             const meta = STATUS_META[item.status];
             const tone = colors[meta.color];
-            const typeTone = item.item_type === 'raw_material'
-              ? { fg: colors.accent, bg: colors.accentSoft }
-              : item.item_type === 'consumable_item'
-                ? { fg: colors.warning, bg: colors.warningBg }
-                : item.item_type === 'other'
-                  ? { fg: colors.textSecondary, bg: colors.surfaceElevated }
-                  : { fg: colors.success, bg: colors.successBg };
             const hasApproved = item.quantity_approved !== null && item.quantity_approved !== undefined;
             return (
               <View style={styles.card}>
                 <View style={styles.cardTop}>
-                  <View style={[styles.typeIcon, { backgroundColor: typeTone.bg }]}>
-                    <Ionicons name={TYPE_ICON[item.item_type]} size={20} color={typeTone.fg} />
-                  </View>
                   <View style={styles.cardTitleWrap}>
                     <Text style={styles.cardName} numberOfLines={2}>{item.item_name}</Text>
                     <Text style={styles.cardMeta} numberOfLines={1}>{ITEM_TYPE_LABEL[item.item_type]} · {formatDate(item.created_at)}</Text>
@@ -467,10 +455,7 @@ export default function StaffPurchaseRequestsScreen() {
                 </View>
 
                 <View style={styles.statusRow}>
-                  <View style={[styles.statusPill, { backgroundColor: colors[meta.bg] }]}>
-                    <View style={[styles.statusDot, { backgroundColor: tone }]} />
-                    <Text style={[styles.statusText, { color: tone }]}>{meta.label}</Text>
-                  </View>
+                  <Text style={[styles.statusText, { color: tone }]}>{meta.label}</Text>
                   <Text style={styles.cardNumber} numberOfLines={1}>{item.group_number ? `${item.group_number} · ` : ''}{item.request_number}</Text>
                 </View>
 
@@ -500,8 +485,7 @@ export default function StaffPurchaseRequestsScreen() {
 
                 {item.can_receive ? (
                   <Pressable style={styles.receiveBtn} onPress={() => openReceive(item)} hitSlop={8} accessibilityRole="button">
-                    <Ionicons name="archive-outline" size={18} color="#ffffff" />
-                    <Text style={styles.receiveBtnText}>Terima Barang</Text>
+                    <Text style={styles.receiveBtnText}>Terima barang</Text>
                   </Pressable>
                 ) : null}
                 {item.status === 'pending' && item.is_mine ? (
@@ -509,10 +493,7 @@ export default function StaffPurchaseRequestsScreen() {
                     {cancellingId === item.id ? (
                       <ActivityIndicator size="small" color={colors.danger} />
                     ) : (
-                      <>
-                        <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
-                        <Text style={styles.cancelBtnText}>Batalkan</Text>
-                      </>
+                      <Text style={styles.cancelBtnText}>Batalkan</Text>
                     )}
                   </Pressable>
                 ) : null}
@@ -527,7 +508,7 @@ export default function StaffPurchaseRequestsScreen() {
           <View style={[styles.modalSheet, { marginBottom: lift }]}>
             <View style={styles.dragHandle} />
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Terima Barang</Text>
+              <Text style={styles.modalTitle}>Terima barang</Text>
               <Pressable onPress={() => setReceiveTarget(null)} hitSlop={12} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel="Tutup">
                 <Ionicons name="close" size={20} color={colors.textPrimary} />
               </Pressable>
@@ -539,19 +520,19 @@ export default function StaffPurchaseRequestsScreen() {
                   {receiveTarget.request_number} · disetujui {formatQty(receiveTarget.effective_quantity, receiveTarget.unit)}
                 </Text>
 
-                <Text style={styles.fieldLabel}>Jumlah Diterima{receiveTarget.unit ? ` (${receiveTarget.unit})` : ''}</Text>
+                <Text style={styles.fieldLabel}>Jumlah diterima{receiveTarget.unit ? ` (${receiveTarget.unit})` : ''}</Text>
                 <TextInput style={styles.input} value={receiveQty} onChangeText={setReceiveQty} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.textMuted} />
 
                 {receiveTarget.can_record_stock ? (
                   <>
                     <View style={styles.switchRow}>
                       <Text style={styles.switchLabel}>Catat sebagai stok masuk sekarang</Text>
-                      <Switch value={recordStock} onValueChange={setRecordStock} trackColor={{ true: colors.accent }} />
+                      <Toggle value={recordStock} onValueChange={setRecordStock} />
                     </View>
                     <Text style={styles.helper}>Matikan kalau barang ini sudah dicatat masuk lewat menu Bahan Baku, supaya tidak tercatat dua kali.</Text>
                     {receiveTarget.item_type === 'raw_material' && recordStock ? (
                       <>
-                        <Text style={styles.fieldLabel}>Tanggal Kedaluwarsa Batch Ini (opsional)</Text>
+                        <Text style={styles.fieldLabel}>Tanggal kedaluwarsa batch ini (opsional)</Text>
                         <DateField value={receiveExpiry} onChange={setReceiveExpiry} placeholder="Pilih tanggal" allowClear colors={colors} />
                       </>
                     ) : null}
@@ -562,7 +543,7 @@ export default function StaffPurchaseRequestsScreen() {
                   <>
                     <View style={styles.switchRow}>
                       <Text style={styles.switchLabel}>Daftarkan sebagai Aset Tetap sekarang</Text>
-                      <Switch value={registerAsset} onValueChange={setRegisterAsset} trackColor={{ true: colors.accent }} />
+                      <Toggle value={registerAsset} onValueChange={setRegisterAsset} />
                     </View>
                     <Text style={styles.helper}>Satu aset per unit yang diterima. Matikan kalau aset ini sudah didaftarkan manual.</Text>
                   </>
@@ -589,10 +570,10 @@ export default function StaffPurchaseRequestsScreen() {
                   </>
                 )}
 
-                <Text style={styles.fieldLabel}>Total Biaya Aktual (opsional)</Text>
+                <Text style={styles.fieldLabel}>Total biaya aktual (opsional)</Text>
                 <TextInput style={styles.input} value={receiveCost} onChangeText={setReceiveCost} keyboardType="decimal-pad" placeholder="Rp" placeholderTextColor={colors.textMuted} />
 
-                <Button label="Terima Barang" onPress={submitReceive} loading={receiving} style={styles.submitButton} />
+                <Button label="Terima barang" onPress={submitReceive} loading={receiving} style={styles.submitButton} />
               </ScrollView>
             ) : null}
           </View>
@@ -604,7 +585,7 @@ export default function StaffPurchaseRequestsScreen() {
           <View style={[styles.modalSheet, { marginBottom: lift }]}>
             <View style={styles.dragHandle} />
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Ajukan Permohonan Pembelian</Text>
+              <Text style={styles.modalTitle}>Ajukan permohonan pembelian</Text>
               <Pressable onPress={() => setModalVisible(false)} hitSlop={12} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel="Tutup">
                 <Ionicons name="close" size={20} color={colors.textPrimary} />
               </Pressable>
@@ -626,7 +607,7 @@ export default function StaffPurchaseRequestsScreen() {
 
             {itemType === 'raw_material' ? (
               <>
-                <Text style={styles.fieldLabel}>Cari Barang</Text>
+                <Text style={styles.fieldLabel}>Cari barang</Text>
                 <TextInput
                   style={styles.input}
                   value={selectedItem ? selectedItem.name : catalogSearch}
@@ -654,7 +635,7 @@ export default function StaffPurchaseRequestsScreen() {
               </>
             ) : (
               <>
-                <Text style={styles.fieldLabel}>Nama Barang</Text>
+                <Text style={styles.fieldLabel}>Nama barang</Text>
                 <TextInput
                   style={styles.input}
                   value={otherName}
@@ -685,8 +666,7 @@ export default function StaffPurchaseRequestsScreen() {
             />
 
             <Pressable style={styles.addDraftBtn} onPress={addToDraft} accessibilityRole="button" accessibilityLabel="Tambahkan barang ke daftar permohonan">
-              <Ionicons name="add-circle-outline" size={18} color={colors.accent} />
-              <Text style={styles.addDraftText}>Tambah ke Daftar (barang lain)</Text>
+              <Text style={styles.addDraftText}>Tambah barang lain ke daftar</Text>
             </Pressable>
 
             {draft.length > 0 ? (
@@ -704,7 +684,7 @@ export default function StaffPurchaseRequestsScreen() {
               </View>
             ) : null}
 
-            <Text style={styles.fieldLabel}>Alasan / Catatan (opsional)</Text>
+            <Text style={styles.fieldLabel}>Alasan atau catatan (opsional)</Text>
             <TextInput
               style={styles.textArea}
               value={reason}
@@ -715,7 +695,7 @@ export default function StaffPurchaseRequestsScreen() {
               numberOfLines={3}
             />
 
-            <Button label={draft.length > 0 ? `Kirim ${draft.length + (currentFilled ? 1 : 0)} Barang` : 'Kirim Permohonan'} onPress={handleSubmit} loading={submitting} style={styles.submitButton} />
+            <Button label={draft.length > 0 ? `Kirim ${draft.length + (currentFilled ? 1 : 0)} barang` : 'Kirim permohonan'} onPress={handleSubmit} loading={submitting} style={styles.submitButton} />
             </ScrollView>
           </View>
         </View>
@@ -727,15 +707,13 @@ export default function StaffPurchaseRequestsScreen() {
 function createStyles(colors: typeof darkColors, insetsBottom: number) {
   // Palet netral yang sama dengan layar stok lain: kanvas abu sangat muda, kartu putih bersudut besar dengan bayangan halus, garis tipis.
   const isDark = colors.bg === darkColors.bg;
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const soft = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const field = {
-    backgroundColor: soft, borderRadius: 20, paddingHorizontal: 18, fontSize: fontSize.sm, color: colors.textPrimary,
+    backgroundColor: screenBg, borderRadius: 16, paddingHorizontal: 16, fontSize: fontSize.sm, color: colors.textPrimary, borderWidth: StyleSheet.hairlineWidth, borderColor: line,
   } as const;
 
   return StyleSheet.create({
@@ -743,56 +721,52 @@ function createStyles(colors: typeof darkColors, insetsBottom: number) {
     centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
+    backButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
     headerText: { flex: 1 },
-    title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.9, lineHeight: 32, color: colors.textPrimary },
-    addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, lineHeight: 32, color: colors.textPrimary },
+    addButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
 
-    tabs: { flexDirection: 'row', marginHorizontal: 20, marginBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: line },
-    tab: { flex: 1, alignItems: 'center', paddingTop: 10, gap: 8 },
-    tabText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
-    tabTextActive: { color: colors.textPrimary },
-    tabBar: { height: 3, width: '60%', borderRadius: 2, backgroundColor: 'transparent' },
-    tabBarActive: { backgroundColor: colors.accent },
+    tabs: { flexDirection: 'row', gap: 8, marginHorizontal: 20, marginBottom: spacing.sm },
+    tab: { paddingHorizontal: 16, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', ...hair },
+    tabActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    tabText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+    tabTextActive: { color: '#ffffff' },
 
     listContent: { paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.xxl, flexGrow: 1 },
-    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.dangerBg, borderRadius: 20, padding: 14, marginBottom: spacing.md },
+    errorBox: { borderRadius: 16, padding: 14, marginBottom: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.danger },
     errorText: { flex: 1, color: colors.danger, fontSize: fontSize.sm, fontWeight: '600', lineHeight: 20 },
 
-    card: { backgroundColor: card, borderRadius: 26, borderWidth: 1, borderColor: line, padding: 18, marginBottom: spacing.sm + 4, gap: 12, ...shadow },
+    card: { backgroundColor: card, borderRadius: 22, padding: 18, marginBottom: spacing.sm + 6, gap: 12, ...hair },
     cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    typeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    cardTitleWrap: { flex: 1, gap: 2 },
-    cardName: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    cardTitleWrap: { flex: 1, gap: 3 },
+    cardName: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     cardMeta: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
     statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 12, fontWeight: '800' },
-    cardNumber: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    qtyPanel: { flexDirection: 'row', alignItems: 'center', borderRadius: 20, backgroundColor: soft, paddingVertical: 12, paddingHorizontal: 16 },
+    statusText: { fontSize: 13, fontWeight: '600' },
+    cardNumber: { flexShrink: 1, fontSize: 12, fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    qtyPanel: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, backgroundColor: screenBg, paddingVertical: 12, paddingHorizontal: 16, ...hair },
     qtyCell: { flex: 1, gap: 2 },
-    qtyDivider: { width: 1, alignSelf: 'stretch', backgroundColor: line, marginHorizontal: 14 },
-    qtyLabel: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.2, color: colors.textMuted },
-    qtyValue: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    qtyDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: line, marginHorizontal: 14 },
+    qtyLabel: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
+    qtyValue: { fontSize: 18, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     cardReason: { fontSize: fontSize.sm, lineHeight: 20, color: colors.textSecondary },
-    reviewNoteBox: { backgroundColor: colors.dangerBg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
-    reviewNoteLabel: { fontSize: 11.5, fontWeight: '800', color: colors.danger },
+    reviewNoteBox: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.danger },
+    reviewNoteLabel: { fontSize: 12, fontWeight: '600', color: colors.danger },
     reviewNoteText: { fontSize: fontSize.sm, lineHeight: 19, color: colors.danger },
-    receiveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, backgroundColor: colors.accent },
-    receiveBtnText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '800' },
-    cancelBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, backgroundColor: colors.dangerBg },
-    cancelBtnText: { fontSize: fontSize.sm, fontWeight: '800', color: colors.danger },
+    receiveBtn: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: colors.accent },
+    receiveBtnText: { color: '#ffffff', fontSize: fontSize.sm, fontWeight: '600' },
+    cancelBtn: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 16, ...hair },
+    cancelBtnText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.danger },
 
     emptyState: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl, gap: spacing.sm },
-    emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line, marginBottom: spacing.xs, ...shadow },
-    emptyTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
+    emptyIconWrap: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: card, marginBottom: spacing.xs, ...hair },
+    emptyTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     emptyText: { fontSize: fontSize.sm, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
     emptyButton: { marginTop: spacing.sm, paddingHorizontal: spacing.xl },
 
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     modalSheet: {
-      backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32,
+      backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28,
       // paddingBottom + insetsBottom — tombol "Kirim Permohonan" SEBELUMNYA
       // ketutup navigation bar Android (gesture bar/tombol 3) karena Modal
       // RN tidak otomatis dapat inset bawah seperti SafeAreaView biasa.
@@ -803,38 +777,38 @@ function createStyles(colors: typeof darkColors, insetsBottom: number) {
     sheetScrollContent: { paddingBottom: spacing.xl + insetsBottom },
     dragHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: line, alignSelf: 'center', marginBottom: spacing.sm },
     modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
-    modalTitle: { flex: 1, fontSize: 22, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
-    modalCloseBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceElevated },
-    fieldLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary, marginBottom: spacing.xs + 2, marginTop: spacing.md },
-    input: { ...field, height: 50 },
+    modalTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, color: colors.textPrimary },
+    modalCloseBtn: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: card, ...hair },
+    fieldLabel: { fontSize: 13, fontWeight: '500', color: colors.textSecondary, marginBottom: spacing.xs + 2, marginTop: spacing.md },
+    input: { ...field, height: 52 },
     typeRow: { flexDirection: 'row', gap: 8 },
-    typeOption: { flex: 1, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: soft },
-    typeOptionActive: { backgroundColor: colors.accent },
-    typeOptionText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textSecondary },
+    typeOption: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', ...hair },
+    typeOptionActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    typeOptionText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textSecondary },
     typeOptionTextActive: { color: '#ffffff' },
     textArea: { ...field, paddingTop: 14, paddingBottom: 14, minHeight: 96, textAlignVertical: 'top' },
-    catalogList: { backgroundColor: card, borderRadius: 20, borderWidth: 1, borderColor: line, marginTop: 6, maxHeight: 180, overflow: 'hidden' },
-    catalogRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: line },
+    catalogList: { backgroundColor: card, borderRadius: 16, ...hair, marginTop: 6, maxHeight: 180, overflow: 'hidden' },
+    catalogRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     catalogRowText: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     catalogRowUnit: { fontSize: fontSize.xs, color: colors.textMuted },
     catalogEmpty: { fontSize: fontSize.xs, color: colors.textMuted, marginTop: 6 },
-    addDraftBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, marginTop: 14, borderRadius: 12, borderWidth: 1, borderColor: line },
-    addDraftText: { fontSize: 14, fontWeight: '600', color: colors.accent },
-    draftBox: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: line, gap: 8 },
+    addDraftBtn: { alignItems: 'center', justifyContent: 'center', height: 48, marginTop: 16, borderRadius: 16, ...hair },
+    addDraftText: { fontSize: 14, fontWeight: '600', color: isDark ? '#ff6b8f' : '#cc1042' },
+    draftBox: { marginTop: 12, padding: 14, borderRadius: 16, gap: 10, ...hair },
     draftTitle: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
     draftRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     draftName: { flex: 1, fontSize: 14, color: colors.textPrimary },
     draftQty: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     submitButton: { marginTop: spacing.lg },
 
-    receiveName: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    supplierChosen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, height: 50, paddingHorizontal: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    receiveName: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    supplierChosen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, height: 52, paddingHorizontal: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.accent, backgroundColor: colors.accentSoft },
     supplierChosenText: { flex: 1, fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
-    supplierList: { marginTop: 6, borderRadius: 20, borderWidth: 1, borderColor: line, backgroundColor: card, overflow: 'hidden' },
-    supplierRow: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: line },
+    supplierList: { marginTop: 6, borderRadius: 16, ...hair, backgroundColor: card, overflow: 'hidden' },
+    supplierRow: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
     supplierRowText: { fontSize: fontSize.sm, color: colors.textPrimary },
-    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.md, padding: 14, borderRadius: 20, backgroundColor: soft },
-    switchLabel: { flex: 1, fontSize: fontSize.sm, fontWeight: '700', color: colors.textPrimary },
+    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.md, padding: 14, borderRadius: 16, ...hair },
+    switchLabel: { flex: 1, fontSize: fontSize.sm, fontWeight: '600', color: colors.textPrimary },
     helper: { fontSize: 12, lineHeight: 17, color: colors.textMuted, marginTop: 6 },
   });
 }

@@ -76,6 +76,32 @@ function iconFor(title: string): React.ComponentProps<typeof Ionicons>['name'] {
   return 'notifications-outline';
 }
 
+// Tujuan cadangan untuk notifikasi yang tidak membawa rute (notifikasi lama, atau pengirim di server yang belum mengisinya): dipilih dari
+// judul dan hanya untuk hal yang punya layar sendiri di aplikasi (daftar/detail memo, booking, SPK, dst.). Hal yang tidak punya layarnya
+// (absensi, lembur, izin, dinas luar, gaji, jadwal kerja, kontrak, dst.) SENGAJA tanpa tujuan: ketukan hanya menandai dibaca, bukan
+// melempar ke halaman umum yang tidak menampilkan catatannya. Notifikasi yang membawa rute sendiri selalu didahulukan. Pola spesifik di atas.
+const FALLBACK_ROUTES: { pattern: RegExp; route: string }[] = [
+  { pattern: /memo/, route: '/staff/memos' },
+  { pattern: /gagal pasang/, route: '/staff/failures' },
+  { pattern: /spk/, route: '/staff/spks' },
+  { pattern: /booking|invoice|jadwal instalasi|penugasan|jadwal ulang|pembatalan|pesan pelanggan/, route: '/staff/bookings' },
+  { pattern: /permohonan pembelian/, route: '/staff/purchase-requests' },
+  { pattern: /stok opname|bahan/, route: '/staff/materials' },
+  { pattern: /barang habis pakai|stok barang/, route: '/staff/consumables' },
+  { pattern: /lead|pengajuan (customer|pelanggan)|review negatif/, route: '/staff/leads' },
+  { pattern: /(pengeluaran|transaksi).*menunggu|menunggu.*(pengeluaran|transaksi)/, route: '/staff/finance/approvals' },
+  { pattern: /surat peringatan/, route: '/staff/attendance/warning-letters' },
+  { pattern: /dokumen|peraturan/, route: '/staff/policies' },
+];
+
+function routeFor(item: { route: string | null; title: string }): string | null {
+  if (item.route && isAllowedRoute(item.route)) return item.route;
+  if (item.route) return null;
+
+  const t = item.title.toLowerCase();
+  return FALLBACK_ROUTES.find((r) => r.pattern.test(t))?.route ?? null;
+}
+
 // Kotak masuk notifikasi staf (Notifikasi Fase 2). Membaca tabel notifikasi yang sama dengan lonceng panel; push hanyalah pengingat,
 // pesan yang terlewat tetap ada di sini. Menekan baris menandainya dibaca dan membuka layar tujuan bila rutenya diizinkan.
 // Tampilan dirancang ulang 2026-11-13: satu kartu per hari berisi baris-baris bergaris tipis, bukan satu kartu per notifikasi.
@@ -133,8 +159,9 @@ export default function StaffInboxScreen() {
       setUnread((n) => Math.max(0, n - 1));
       staffApiFetch(`/api/staff/inbox/${item.id}/read`, { method: 'POST' }).catch(() => undefined);
     }
-    if (item.route && isAllowedRoute(item.route)) {
-      router.push({ pathname: item.route as never, params: item.params ?? undefined });
+    const target = routeFor(item);
+    if (target) {
+      router.push({ pathname: target as never, params: item.route ? (item.params ?? undefined) : undefined });
     }
   }, []);
 
@@ -183,11 +210,11 @@ export default function StaffInboxScreen() {
         <Pressable
           onPress={markAll}
           disabled={unread === 0}
-          style={[styles.markAll, unread === 0 && styles.markAllDisabled]}
+          style={styles.markAll}
+          hitSlop={8}
           accessibilityLabel="Tandai semua dibaca"
         >
-          <Ionicons name="checkmark-done" size={17} color={unread === 0 ? colors.textMuted : accentText} />
-          <Text style={[styles.markAllText, unread === 0 && { color: colors.textMuted }]}>Tandai dibaca</Text>
+          <Text style={[styles.markAllText, unread === 0 && { color: colors.textMuted }]}>Tandai semua dibaca</Text>
         </Pressable>
       </View>
 
@@ -196,17 +223,12 @@ export default function StaffInboxScreen() {
         <Text style={styles.subtitle}>{unread > 0 ? `${unread} belum dibaca` : 'Semua sudah dibaca'}</Text>
       </View>
 
-      <View style={styles.segment}>
-        <Pressable style={[styles.segmentItem, !onlyUnread && styles.segmentItemActive]} onPress={() => setOnlyUnread(false)} accessibilityRole="button" accessibilityState={{ selected: !onlyUnread }}>
-          <Text style={[styles.segmentText, !onlyUnread && styles.segmentTextActive]}>Semua</Text>
+      <View style={styles.tabs}>
+        <Pressable style={[styles.tab, !onlyUnread && styles.tabActive]} onPress={() => setOnlyUnread(false)} accessibilityRole="button" accessibilityState={{ selected: !onlyUnread }}>
+          <Text style={[styles.tabText, !onlyUnread && styles.tabTextActive]}>Semua</Text>
         </Pressable>
-        <Pressable style={[styles.segmentItem, onlyUnread && styles.segmentItemActive]} onPress={() => setOnlyUnread(true)} accessibilityRole="button" accessibilityState={{ selected: onlyUnread }}>
-          <Text style={[styles.segmentText, onlyUnread && styles.segmentTextActive]}>Belum dibaca</Text>
-          {unread > 0 ? (
-            <View style={styles.segmentBadge}>
-              <Text style={styles.segmentBadgeText}>{unread > 99 ? '99+' : unread}</Text>
-            </View>
-          ) : null}
+        <Pressable style={[styles.tab, onlyUnread && styles.tabActive]} onPress={() => setOnlyUnread(true)} accessibilityRole="button" accessibilityState={{ selected: onlyUnread }}>
+          <Text style={[styles.tabText, onlyUnread && styles.tabTextActive]}>{unread > 0 ? `Belum dibaca (${unread > 99 ? '99+' : unread})` : 'Belum dibaca'}</Text>
         </Pressable>
       </View>
 
@@ -225,12 +247,9 @@ export default function StaffInboxScreen() {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <View style={styles.emptyIcon}>
-                <Ionicons name={onlyUnread ? 'checkmark-done-outline' : 'notifications-off-outline'} size={38} color={colors.textMuted} />
-              </View>
-              <Text style={styles.emptyTitle}>{onlyUnread ? 'Semua sudah dibaca' : 'Belum ada notifikasi'}</Text>
+              <Text style={styles.emptyTitle}>{onlyUnread ? 'Tidak ada yang belum dibaca' : 'Belum ada notifikasi'}</Text>
               <Text style={styles.emptyText}>
-                {onlyUnread ? 'Semua notifikasi sudah dibaca.' : 'Pengingat absen, kabar pengajuan, dan jadwal pekerjaan akan muncul di sini.'}
+                {onlyUnread ? 'Notifikasi baru akan muncul di sini.' : 'Pengingat absen, kabar pengajuan, dan jadwal pekerjaan akan muncul di sini.'}
               </Text>
             </View>
           }
@@ -241,36 +260,31 @@ export default function StaffInboxScreen() {
                 <Text style={styles.groupTitle}>{group.label}</Text>
                 <View style={styles.groupCard}>
                   {group.items.map((item, rowIndex) => {
-                    const tint = toneColor(item.color);
+                    const tint = item.color === 'info' || !['success', 'warning', 'danger'].includes(item.color) ? colors.textSecondary : toneColor(item.color);
                     const unreadItem = !item.read_at;
-                    const tappable = !!item.route && isAllowedRoute(item.route);
+                    const tappable = !!routeFor(item);
 
                     return (
                       <React.Fragment key={item.id}>
                         {rowIndex > 0 ? <View style={styles.divider} /> : null}
                         <Pressable
-                          style={({ pressed }) => [styles.row, unreadItem && styles.rowUnread, pressed && styles.rowPressed]}
+                          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
                           onPress={() => open(item)}
                           accessibilityRole="button"
                           accessibilityLabel={`${item.title}${unreadItem ? ', belum dibaca' : ''}`}
                         >
                           {unreadItem ? <View style={styles.dot} /> : null}
-                          <View style={[styles.iconBubble, { backgroundColor: toneBg(item.color) }]}>
-                            <Ionicons name={iconFor(item.title)} size={22} color={tint} />
+                          <View style={styles.iconChip}>
+                            <Ionicons name={iconFor(item.title)} size={20} color={tint} />
                           </View>
                           <View style={styles.rowBody}>
-                            <Text style={[styles.rowTitle, unreadItem && styles.rowTitleUnread]} numberOfLines={2}>{item.title}</Text>
-                            <Text style={[styles.rowText, unreadItem && styles.rowTextUnread]} numberOfLines={3}>{item.body}</Text>
-                            <View style={styles.rowFoot}>
+                            <View style={styles.rowHead}>
+                              <Text style={[styles.rowTitle, unreadItem && styles.rowTitleUnread]} numberOfLines={2}>{item.title}</Text>
                               <Text style={styles.rowTime}>{timeAgo(item.created_at)}</Text>
-                              {tappable ? (
-                                <View style={styles.openHint}>
-                                  <Text style={styles.openHintText}>Buka</Text>
-                                  <Ionicons name="chevron-forward" size={14} color={accentText} />
-                                </View>
-                              ) : null}
                             </View>
+                            <Text style={styles.rowText} numberOfLines={3}>{item.body}</Text>
                           </View>
+                          {tappable ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={styles.rowChevron} /> : null}
                         </Pressable>
                       </React.Fragment>
                     );
@@ -287,14 +301,11 @@ export default function StaffInboxScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan Beranda: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan aplikasi di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#eaeaf0';
-  const line = isDark ? colors.border : '#eeeef3';
+  const chip = isDark ? colors.surfaceElevated : '#f0f0f4';
+  const line = isDark ? colors.border : '#e8e8ee';
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
@@ -302,54 +313,43 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
 
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: spacing.sm },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    markAll: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    markAllDisabled: { backgroundColor: chip },
-    markAllText: { fontSize: 13, fontWeight: '700', color: accentText },
+    markAll: { height: 44, justifyContent: 'center' },
+    markAllText: { fontSize: 14, fontWeight: '600', color: accentText },
 
-    titleBlock: { gap: 4, paddingHorizontal: 20, paddingTop: 18 },
-    title: { fontSize: 34, fontWeight: '800', letterSpacing: -1.2, color: colors.textPrimary },
-    subtitle: { fontSize: 14, fontWeight: '500', color: colors.textMuted },
+    titleBlock: { gap: 2, paddingHorizontal: 20, paddingTop: 12 },
+    title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6, color: colors.textPrimary },
+    subtitle: { fontSize: 14, color: colors.textMuted },
 
-    segment: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, marginBottom: 16, padding: 4, borderRadius: 18, backgroundColor: chip },
-    segmentItem: { flex: 1, height: 40, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-    segmentItemActive: {
-      backgroundColor: card,
-      shadowColor: '#14141b', shadowOffset: { width: 0, height: 1 }, shadowOpacity: isDark ? 0.4 : 0.12, shadowRadius: 3, elevation: 2,
-    },
-    segmentText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-    segmentTextActive: { fontWeight: '700', color: colors.textPrimary },
-    segmentBadge: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    segmentBadgeText: { fontSize: 11, fontWeight: '800', color: '#ffffff' },
+    // Dua tab teks dengan garis bawah pada yang aktif, bukan kontrol segmen berlatar dan berbayang.
+    tabs: { flexDirection: 'row', gap: 24, marginHorizontal: 20, marginTop: 20, marginBottom: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: line },
+    tab: { paddingBottom: 10, marginBottom: -StyleSheet.hairlineWidth, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+    tabActive: { borderBottomColor: colors.accent },
+    tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    tabTextActive: { fontWeight: '700', color: colors.textPrimary },
 
-    listContent: { paddingHorizontal: 20, paddingBottom: spacing.xxl, gap: 22 },
+    listContent: { paddingHorizontal: 20, paddingBottom: spacing.xxl, gap: 24 },
     group: { gap: 10 },
-    groupTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    groupCard: { borderRadius: 26, overflow: 'hidden', backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow },
-    divider: { height: 1, marginLeft: 76, backgroundColor: line },
+    groupTitle: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    groupCard: { borderRadius: 20, overflow: 'hidden', backgroundColor: card, borderWidth: 1, borderColor: line },
+    divider: { height: StyleSheet.hairlineWidth, marginLeft: 70, backgroundColor: line },
 
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 16, paddingLeft: 24, paddingRight: 18 },
-    rowUnread: { backgroundColor: isDark ? 'rgba(237,22,81,0.10)' : 'rgba(237,22,81,0.045)' },
-    rowPressed: { opacity: 0.8 },
-    dot: { position: 'absolute', left: 10, top: '50%', width: 8, height: 8, marginTop: -4, borderRadius: 4, backgroundColor: colors.accent },
-    iconBubble: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 16, paddingLeft: 22, paddingRight: 16 },
+    rowPressed: { backgroundColor: chip },
+    // Titik merah = belum dibaca; satu-satunya penanda warna di baris, ditambah judul yang lebih tebal.
+    dot: { position: 'absolute', left: 8, top: 29, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
+    iconChip: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: chip },
     rowBody: { flex: 1, gap: 4 },
-    rowTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-    rowTitleUnread: { fontWeight: '800' },
-    rowText: { fontSize: 13.5, fontWeight: '500', lineHeight: 20, color: colors.textMuted },
-    rowTextUnread: { color: colors.textSecondary },
-    rowFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    rowTime: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-    openHint: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    openHintText: { fontSize: 12, fontWeight: '700', color: accentText },
+    rowChevron: { marginTop: 3 },
+    rowHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+    rowTitle: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '500', color: colors.textPrimary },
+    rowTitleUnread: { fontWeight: '700' },
+    rowText: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+    rowTime: { fontSize: 12, lineHeight: 21, color: colors.textMuted },
 
     emptyContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-    empty: { alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingBottom: 60 },
-    emptyIcon: {
-      width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 8,
-      backgroundColor: card, borderWidth: 1, borderColor: line, ...shadow,
-    },
-    emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
-    emptyText: { fontSize: fontSize.sm, fontWeight: '500', lineHeight: 22, textAlign: 'center', color: colors.textMuted },
+    empty: { alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingBottom: 60 },
+    emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
+    emptyText: { fontSize: fontSize.sm, lineHeight: 21, textAlign: 'center', color: colors.textMuted },
     errorText: { color: colors.danger, fontSize: fontSize.sm, textAlign: 'center' },
   });
 }

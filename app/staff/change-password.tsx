@@ -97,7 +97,7 @@ export default function StaffChangePasswordScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
           </Pressable>
         ) : null}
-        <Text style={styles.headerTitle} numberOfLines={1}>Akun Saya</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>Ganti password</Text>
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -112,10 +112,9 @@ export default function StaffChangePasswordScreen() {
             </View>
           </View>
 
-          <Text style={styles.sectionTitle}>Ganti Password</Text>
-          <View style={styles.card}>
+          <View style={styles.form}>
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Password Lama</Text>
+              <Text style={styles.label}>Password lama</Text>
               <PasswordInput
                 style={[styles.input, !!fieldErrors.current_password && styles.inputError]}
                 value={currentPassword}
@@ -139,7 +138,7 @@ export default function StaffChangePasswordScreen() {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Password Baru</Text>
+              <Text style={styles.label}>Password baru</Text>
               <PasswordInput
                 style={[styles.input, !!fieldErrors.password && styles.inputError]}
                 value={newPassword}
@@ -161,7 +160,7 @@ export default function StaffChangePasswordScreen() {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Konfirmasi Password Baru</Text>
+              <Text style={styles.label}>Ulangi password baru</Text>
               <PasswordInput
                 style={[styles.input, !!fieldErrors.password && styles.inputError]}
                 value={confirmPassword}
@@ -188,7 +187,7 @@ export default function StaffChangePasswordScreen() {
               disabled={!canSubmit}
               accessibilityRole="button"
             >
-              {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.saveButtonText}>Ganti Password</Text>}
+              {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.saveButtonText}>Simpan password baru</Text>}
             </Pressable>
           </View>
         </ScrollView>
@@ -199,42 +198,38 @@ export default function StaffChangePasswordScreen() {
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   // Sama dengan halaman lain yang sudah dirombak: latar abu-putih dengan kartu putih di mode terang; tingkat abu bawaan di mode gelap.
-  const screenBg = isDark ? colors.bg : '#f5f5f8';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
   const card = isDark ? colors.surface : '#ffffff';
   const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
-
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: screenBg },
     flex: { flex: 1 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: spacing.sm, paddingBottom: spacing.md },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: card, borderWidth: 1, borderColor: line },
-    headerTitle: { flex: 1, fontSize: 24, fontWeight: '800', letterSpacing: -0.7, color: colors.textPrimary },
+    headerTitle: { flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.textPrimary },
     scrollContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: spacing.xxl, gap: 12 },
 
-    identityCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26, backgroundColor: card, ...shadow },
+    identityCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, backgroundColor: card, borderWidth: StyleSheet.hairlineWidth, borderColor: line },
     // Logo G Ginnva dalam lingkaran putih, sama dengan avatar di Beranda dan Profil.
-    avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#ffffff', borderWidth: 1, borderColor: line },
-    avatarLogo: { width: 48, height: 48 },
+    avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#ffffff', borderWidth: 1, borderColor: line },
+    avatarLogo: { width: 44, height: 44 },
     identityText: { flex: 1, gap: 2 },
-    identityName: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, color: colors.textPrimary },
+    identityName: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
     identityEmail: { fontSize: 13.5, fontWeight: '500', color: colors.textSecondary },
 
-    sectionTitle: { marginTop: 10, marginLeft: 4, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textMuted },
-    card: { gap: 18, padding: 20, borderRadius: 28, backgroundColor: card, ...shadow },
+    // Formulir langsung di atas latar (tanpa kartu pembungkus) supaya lebih lapang; kolom putih berbingkai tipis.
+    form: { gap: 20, marginTop: 12 },
     fieldGroup: { gap: 8 },
-    label: { marginLeft: 4, fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-    input: { height: 54, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1.5, borderColor: 'transparent', fontSize: fontSize.sm + 1, color: colors.textPrimary, backgroundColor: chip },
+    label: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+    input: { height: 54, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: line, fontSize: fontSize.sm + 1, color: colors.textPrimary, backgroundColor: card },
     inputError: { borderColor: colors.danger },
-    fieldError: { marginLeft: 4, fontSize: 12.5, fontWeight: '600', color: colors.danger },
-    helperText: { marginLeft: 4, fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
-    errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.dangerBg },
-    errorBannerText: { flex: 1, fontSize: 13.5, lineHeight: 20, fontWeight: '600', color: colors.danger },
-    saveButton: { height: 54, marginTop: 2, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    fieldError: { fontSize: 12.5, fontWeight: '500', color: colors.danger },
+    helperText: { fontSize: 12.5, fontWeight: '500', color: colors.textMuted },
+    errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.dangerBg },
+    errorBannerText: { flex: 1, fontSize: 13.5, lineHeight: 20, fontWeight: '500', color: colors.danger },
+    saveButton: { height: 54, marginTop: 4, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     saveButtonDisabled: { opacity: 0.4 },
-    saveButtonText: { fontSize: fontSize.base, fontWeight: '800', color: '#ffffff' },
+    saveButtonText: { fontSize: fontSize.base, fontWeight: '700', color: '#ffffff' },
   });
 }

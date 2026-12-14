@@ -14,6 +14,8 @@ export interface BookingOption {
   customer_name: string | null;
   vehicle_brand?: string | null;
   vehicle_model?: string | null;
+  vehicle_variant?: string | null;
+  vehicle_year?: string | number | null;
   vehicle_plate?: string | null;
   status?: string;
 }
@@ -117,7 +119,7 @@ export default function BookingPicker({ value, onChange, storeId, requireStore, 
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowTitle}>{b.booking_number}{b.customer_name ? ` — ${b.customer_name}` : ''}</Text>
                       <Text style={styles.rowMeta} numberOfLines={1}>
-                        {[[b.vehicle_brand, b.vehicle_model].filter(Boolean).join(' '), b.vehicle_plate].filter(Boolean).join(' · ') || 'Tanpa info kendaraan'}
+                        {[[b.vehicle_brand, b.vehicle_model, b.vehicle_variant].filter(Boolean).join(' '), b.vehicle_plate].filter(Boolean).join(' · ') || 'Tanpa info kendaraan'}
                         {b.status ? ` · ${STATUS_LABEL[b.status] ?? b.status}` : ''}
                       </Text>
                     </View>

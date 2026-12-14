@@ -79,7 +79,7 @@ export default function LeadOutcomePanel({ endpoint, lead, onSaved, embedded }: 
     <View style={[styles.box, embedded && styles.boxEmbedded]}>
       <View style={styles.ownerRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>Penanggung Jawab</Text>
+          <Text style={styles.label}>Penanggung jawab</Text>
           <Text style={styles.ownerName}>{isMine ? 'Saya' : ownerLabel}</Text>
         </View>
         {!isMine && staff ? (
@@ -109,7 +109,7 @@ export default function LeadOutcomePanel({ endpoint, lead, onSaved, embedded }: 
 
       {outcome === 'lost' ? (
         <>
-          <Text style={styles.label}>Alasan tidak jadi *</Text>
+          <Text style={styles.label}>Alasan tidak jadi</Text>
           <View style={styles.chipWrap}>
             {REASONS.map((r) => (
               <Pressable key={r.key} style={[styles.chip, reason === r.key && styles.chipLost]} onPress={() => setReason(r.key)} accessibilityRole="button">
@@ -119,7 +119,7 @@ export default function LeadOutcomePanel({ endpoint, lead, onSaved, embedded }: 
           </View>
           {needsNote ? (
             <>
-              <Text style={styles.label}>Jelaskan alasannya *</Text>
+              <Text style={styles.label}>Jelaskan alasannya</Text>
               <TextInput
                 style={styles.noteInput}
                 value={note}
@@ -140,7 +140,7 @@ export default function LeadOutcomePanel({ endpoint, lead, onSaved, embedded }: 
           disabled={!canSave}
           onPress={() => patch({ outcome, outcome_reason: outcome === 'lost' ? reason : null, outcome_note: needsNote ? note.trim() : null })}
         >
-          {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.saveButtonText}>Simpan Hasil</Text>}
+          {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.saveButtonText}>Simpan hasil</Text>}
         </PressableScale>
       ) : null}
     </View>
@@ -149,29 +149,27 @@ export default function LeadOutcomePanel({ endpoint, lead, onSaved, embedded }: 
 
 function createStyles(colors: typeof darkColors, isDark: boolean) {
   const card = isDark ? colors.surface : '#ffffff';
-  const chip = isDark ? colors.surfaceElevated : '#efeff4';
   const line = isDark ? colors.border : '#e8e8ee';
+  const screenBg = isDark ? colors.bg : '#f7f7f9';
+  const hair = { borderWidth: StyleSheet.hairlineWidth, borderColor: line } as const;
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
-  const shadow = isDark
-    ? {}
-    : { shadowColor: '#14141b', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.06, shadowRadius: 20, elevation: 2 };
 
   return StyleSheet.create({
-    box: { backgroundColor: card, borderRadius: 24, borderWidth: 1, borderColor: line, padding: 18, gap: spacing.sm + 2, ...shadow },
-    boxEmbedded: { padding: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0 },
+    box: { backgroundColor: card, borderRadius: 22, ...hair, padding: 18, gap: spacing.sm + 2 },
+    boxEmbedded: { padding: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
     ownerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     label: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-    ownerName: { fontSize: fontSize.base, fontWeight: '800', letterSpacing: -0.2, color: colors.textPrimary },
-    smallButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.accentSoft },
-    smallButtonText: { fontSize: 12.5, fontWeight: '700', color: accentText },
-    noteInput: { minHeight: 76, textAlignVertical: 'top', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, backgroundColor: chip, color: colors.textPrimary, fontSize: fontSize.sm },
+    ownerName: { fontSize: fontSize.base, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    smallButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: accentText },
+    smallButtonText: { fontSize: 12.5, fontWeight: '600', color: accentText },
+    noteInput: { minHeight: 76, textAlignVertical: 'top', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: screenBg, ...hair, color: colors.textPrimary, fontSize: fontSize.sm },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: chip },
-    chipWon: { backgroundColor: colors.success },
-    chipLost: { backgroundColor: colors.danger },
-    chipText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, backgroundColor: screenBg, ...hair },
+    chipWon: { backgroundColor: colors.success, borderColor: colors.success },
+    chipLost: { backgroundColor: colors.danger, borderColor: colors.danger },
+    chipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     chipTextOn: { color: '#ffffff' },
-    saveButton: { alignItems: 'center', justifyContent: 'center', height: 50, borderRadius: radius.pill, backgroundColor: colors.accent, marginTop: spacing.xs },
-    saveButtonText: { color: '#ffffff', fontWeight: '700', fontSize: fontSize.sm },
+    saveButton: { alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 16, backgroundColor: colors.accent, marginTop: spacing.xs },
+    saveButtonText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.sm },
   });
 }
