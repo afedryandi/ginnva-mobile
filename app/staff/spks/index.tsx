@@ -1,6 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Pressable, FlatList, StyleSheet, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import SpkDetailScreen from '@/app/staff/spks/[id]';
+import { SplitPane } from '@/components/staff/SplitPane';
+import { useIsSplit } from '@/lib/split-layout';
 import { StaffBottomNav, NAV_CLEARANCE } from '@/components/staff/StaffBottomNav';
 import { useHideNavOnScroll } from '@/lib/staff-nav-visibility';
 import { AppText as Text } from '@/components/ui/AppText';
@@ -111,7 +114,11 @@ export default function SpkListScreen() {
 
   const subtitle = loading || error ? '' : spks.length === 0 ? 'Belum ada SPK' : `${total} SPK`;
 
-  return (
+  // Tablet lanskap: detail dibuka di panel kanan (SplitPane), bukan berpindah layar.
+  const split = useIsSplit();
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const screen = (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
@@ -164,7 +171,7 @@ export default function SpkListScreen() {
               <FadeInUp index={index} enabled={index < 8}>
                 <PressableScale
                   style={styles.card}
-                  onPress={() => router.push({ pathname: '/staff/spks/[id]', params: { id: String(item.id) } } as never)}
+                  onPress={() => (split ? setSelected(item.id) : router.push({ pathname: '/staff/spks/[id]', params: { id: String(item.id) } } as never))}
                   accessibilityRole="button"
                   accessibilityLabel={`${item.spk_number}, ${item.customer_name}`}
                 >
@@ -198,6 +205,15 @@ export default function SpkListScreen() {
       )}
       <StaffBottomNav active="work" />
     </SafeAreaView>
+  );
+
+  return (
+    <SplitPane
+      detail={selected ? <SpkDetailScreen key={selected} idOverride={String(selected)} onClose={() => setSelected(null)} /> : null}
+      emptyText="Pilih SPK di daftar untuk melihat detailnya."
+    >
+      {screen}
+    </SplitPane>
   );
 }
 

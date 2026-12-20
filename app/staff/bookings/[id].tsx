@@ -181,8 +181,11 @@ const DETAIL_STATUS: Record<'pending' | 'confirmed' | 'completed' | 'cancelled',
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
-export default function StaffBookingChatScreen() {
-  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
+// idOverride + onClose: dipakai tampilan dua panel tablet (detail di panel kanan daftar booking) tanpa berpindah rute.
+export default function StaffBookingChatScreen({ idOverride, onClose }: { idOverride?: string; onClose?: () => void } = {}) {
+  const routeParams = useLocalSearchParams<{ id: string; tab?: string }>();
+  const id = idOverride ?? routeParams.id;
+  const tab = idOverride ? undefined : routeParams.tab;
   const bookingId = Number(id);
   const { staff } = useStaffAuth();
   const { theme, colors } = useAppTheme();
@@ -1561,7 +1564,7 @@ export default function StaffBookingChatScreen() {
     <View style={styles.header}>
       {/* Selalu tampil: setelah muat ulang halaman atau dibuka dari notifikasi tidak ada riwayat, jadi tombol kembali menuju daftar booking. */}
       <Pressable
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/staff/bookings' as never))}
+        onPress={() => (onClose ? onClose() : router.canGoBack() ? router.back() : router.replace('/staff/bookings' as never))}
         style={styles.sideButton}
         accessibilityRole="button"
         accessibilityLabel="Kembali"
@@ -1620,8 +1623,8 @@ export default function StaffBookingChatScreen() {
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
         <View style={styles.header}>
-          {router.canGoBack() ? (
-            <Pressable onPress={() => router.back()} style={styles.sideButton} accessibilityRole="button" accessibilityLabel="Kembali">
+          {onClose || router.canGoBack() ? (
+            <Pressable onPress={() => (onClose ? onClose() : router.back())} style={styles.sideButton} accessibilityRole="button" accessibilityLabel="Kembali">
               <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
             </Pressable>
           ) : (

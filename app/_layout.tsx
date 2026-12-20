@@ -1,16 +1,41 @@
 import React, { useEffect } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import '@/lib/web-alert'; // pop-up konfirmasi (Alert.alert) di versi web
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/lib/auth-context';
 import { StaffAuthProvider, useStaffAuth } from '@/lib/staff-auth-context';
-import { ThemeProvider } from '@/lib/theme-context';
+import { ThemeProvider, useAppTheme } from '@/lib/theme-context';
+import { SPLIT_LIST_ROUTE, SPLIT_MIN_WIDTH } from '@/lib/split-layout';
 import { FontsProvider } from '@/lib/fonts';
 import { setupNotifications } from '@/lib/notifications';
 import { checkInstallReferrerOnce } from '@/lib/referral-attribution';
 import UpgradeRequiredModal from '@/components/UpgradeRequiredModal';
 import UpdateAvailablePrompt from '@/components/UpdateAvailablePrompt';
+
+/**
+ * Lebar maksimal layar staf di tablet (2026-12-20): layar staf dirancang satu kolom ala ponsel, jadi di tablet Android isinya dipusatkan dalam
+ * kolom selebar ini (potret maupun lanskap) alih-alih membentang penuh. Di ponsel (lebar lebih kecil) tidak ada yang berubah, dan layar
+ * pelanggan tidak ikut dibatasi.
+ */
+const STAFF_MAX_WIDTH = 820;
+
+function StaffWidthFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
+  // Layar daftar bermode dua panel (tablet lanskap lebar) memakai seluruh lebar; layar staf lain tetap dalam kolom.
+  const wideSplit = width >= SPLIT_MIN_WIDTH && SPLIT_LIST_ROUTE.test(pathname);
+  const constrain = /^\/staff(\/|$)/.test(pathname) && width > STAFF_MAX_WIDTH && !wideSplit;
+
+  // Susunan tetap sama untuk semua rute (hanya gaya yang berubah) supaya navigasi tidak memasang ulang tumpukan layar.
+  return (
+    <View style={{ flex: 1, alignItems: 'center', backgroundColor: constrain ? colors.surface : undefined }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: constrain ? STAFF_MAX_WIDTH : undefined, overflow: 'hidden' }}>{children}</View>
+    </View>
+  );
+}
 
 /**
  * Pulihkan sesi karyawan saat aplikasi dibuka ulang (2026-11-10): token tersimpan di SecureStore dan berlaku 30 hari,
@@ -64,6 +89,7 @@ export default function RootLayout() {
         <UpgradeRequiredModal />
         <UpdateAvailablePrompt />
         <StaffSessionRestorer />
+        <StaffWidthFrame>
         <Stack
           screenOptions={{
             headerShown: false,
@@ -126,6 +152,7 @@ export default function RootLayout() {
           <Stack.Screen name="rewards" />
           <Stack.Screen name="r/[code]" />
         </Stack>
+        </StaffWidthFrame>
       </StaffAuthProvider>
       </AuthProvider>
       </FontsProvider>

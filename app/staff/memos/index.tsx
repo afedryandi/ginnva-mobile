@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, FlatList, ScrollView, StyleSheet, ActivityIndicator, RefreshControl, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import MemoDetailScreen from '@/components/staff/MemoDetailScreen';
+import { SplitPane } from '@/components/staff/SplitPane';
+import { useIsSplit } from '@/lib/split-layout';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -169,7 +172,18 @@ export default function MemoListScreen() {
 
   const goToCreate = () => router.push('/staff/memos/create' as never);
   const inboxCount = inbox.to_approve.length + inbox.to_hand_over.length;
-  const openRequest = (id: number) => router.push({ pathname: '/staff/memos/request/[id]', params: { id: String(id) } } as never);
+  // Tablet lanskap: detail dibuka di panel kanan (SplitPane), bukan berpindah layar.
+  const split = useIsSplit();
+  const [selected, setSelected] = useState<{ id: number; flow: 'request' | 'direct' } | null>(null);
+  const openMemo = (id: number, flow: 'request' | 'direct') => {
+    if (split) {
+      setSelected({ id, flow });
+      return;
+    }
+    if (flow === 'request') router.push({ pathname: '/staff/memos/request/[id]', params: { id: String(id) } } as never);
+    else router.push({ pathname: '/staff/memos/[id]', params: { id: String(id) } } as never);
+  };
+  const openRequest = (id: number) => openMemo(id, 'request');
 
   const renderInbox = () =>
     inboxCount === 0 ? null : (
@@ -192,7 +206,7 @@ export default function MemoListScreen() {
     );
   const filtering = !!query || filter !== 'all';
 
-  return (
+  const screen = (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -322,7 +336,7 @@ export default function MemoListScreen() {
                 <FadeInUp index={index} enabled={index < 8}>
                   <PressableScale
                     style={styles.card}
-                    onPress={() => (item.flow === 'request' ? openRequest(item.id) : router.push({ pathname: '/staff/memos/[id]', params: { id: String(item.id) } } as never))}
+                    onPress={() => openMemo(item.id, item.flow === 'request' ? 'request' : 'direct')}
                     accessibilityRole="button"
                   >
                     <View style={styles.cardTop}>
@@ -356,6 +370,17 @@ export default function MemoListScreen() {
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+
+  return (
+    <SplitPane
+      detail={selected ? (
+        <MemoDetailScreen key={`${selected.flow}-${selected.id}`} mode={selected.flow} idOverride={String(selected.id)} onClose={() => { setSelected(null); fetchMemos(); }} />
+      ) : null}
+      emptyText="Pilih memo di daftar untuk melihat detailnya."
+    >
+      {screen}
+    </SplitPane>
   );
 }
 

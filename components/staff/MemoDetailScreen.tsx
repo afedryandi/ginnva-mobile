@@ -117,8 +117,10 @@ function formatItemDate(iso: string): string {
   return new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' | 'request' }) {
-  const { id } = useLocalSearchParams<{ id: string }>();
+// idOverride + onClose: dipakai tampilan dua panel tablet (detail di panel kanan daftar memo) tanpa berpindah rute.
+export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose }: { mode?: 'direct' | 'request'; idOverride?: string; onClose?: () => void }) {
+  const routeParams = useLocalSearchParams<{ id: string }>();
+  const id = idOverride ?? routeParams.id;
   const { theme, colors } = useAppTheme();
   // SafeAreaView di sini SENGAJA edges={['top','left','right']} (tanpa
   // 'bottom') — jadi tombol "Tambah Barang" (posisi absolute di bawah)
@@ -741,7 +743,8 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
       await staffApiFetch(`/api/staff/memos/${id}`, { method: 'DELETE' });
       hapticSuccess();
       Alert.alert('Berhasil', 'Memo berhasil dihapus.');
-      router.replace('/staff/memos' as never);
+      if (onClose) onClose();
+      else router.replace('/staff/memos' as never);
     } catch (err) {
       hapticError();
       Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Gagal menghapus memo.');
@@ -1134,7 +1137,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.roundButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kembali">
+        <Pressable onPress={() => (onClose ? onClose() : router.back())} style={styles.roundButton} hitSlop={8} accessibilityRole="button" accessibilityLabel={onClose ? 'Tutup' : 'Kembali'}>
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
         <View style={styles.headerText}>

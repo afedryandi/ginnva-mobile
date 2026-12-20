@@ -132,8 +132,10 @@ function Field({ label, styles, focusColor, locked, ...input }: { label: string;
 
 // Tampilan dirancang ulang 2026-11-13, selaras dengan formulir Buat SPK: kartu ringkasan di atas, kartu putih berujung membulat,
 // checklist yang bisa diketuk per baris, dan tombol simpan yang selalu terlihat di bawah.
-export default function SpkDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+// idOverride + onClose: dipakai tampilan dua panel tablet (detail di panel kanan daftar SPK) tanpa berpindah rute.
+export default function SpkDetailScreen({ idOverride, onClose }: { idOverride?: string; onClose?: () => void } = {}) {
+  const routeParams = useLocalSearchParams<{ id: string }>();
+  const id = idOverride ?? routeParams.id;
   const { theme, colors } = useAppTheme();
   const isDark = theme === 'dark';
   const insets = useSafeAreaInsets();
@@ -355,7 +357,7 @@ export default function SpkDetailScreen() {
   // Jam keluar tidak lagi ditandai dari sini: terisi otomatis saat penjaga memverifikasi Surat Izin Keluar (2026-12-18).
   const topBar = (
     <View style={styles.header}>
-      <Pressable onPress={() => router.back()} style={styles.backButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kembali">
+      <Pressable onPress={() => (onClose ? onClose() : router.back())} style={styles.backButton} hitSlop={8} accessibilityRole="button" accessibilityLabel={onClose ? 'Tutup' : 'Kembali'}>
         <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
       </Pressable>
       <View style={styles.headerText}>

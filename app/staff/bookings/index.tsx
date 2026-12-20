@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, FlatList, Pressable, StyleSheet, RefreshControl, ScrollView, Modal, ActivityIndicator, TextInput, type TextProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/ui/PressableScale';
+import StaffBookingChatScreen from '@/app/staff/bookings/[id]';
+import { SplitPane } from '@/components/staff/SplitPane';
+import { useIsSplit } from '@/lib/split-layout';
 import { AppText } from '@/components/ui/AppText';
 import { SkeletonCards } from '@/components/ui/Skeleton';
 import { FadeInUp } from '@/components/ui/FadeInUp';
@@ -266,7 +269,11 @@ export default function StaffBookingListScreen() {
     setRefreshing(false);
   }, [fetchBookings]);
 
-  return (
+  // Tablet lanskap: detail dibuka di panel kanan (SplitPane), bukan berpindah layar.
+  const split = useIsSplit();
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const screen = (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={{ flex: 1 }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -389,7 +396,7 @@ export default function StaffBookingListScreen() {
 
           return (
             <FadeInUp index={index} enabled={index < 10}>
-            <PressableScale style={styles.card} onPress={() => router.push(`/staff/bookings/${item.id}` as never)} accessibilityRole="button">
+            <PressableScale style={styles.card} onPress={() => (split ? setSelected(item.id) : router.push(`/staff/bookings/${item.id}` as never))} accessibilityRole="button">
               {/* Identitas pekerjaan = plat nomor (yang dicari installer di lapangan); tanpa plat, nama pelanggan. */}
               <View style={styles.cardTop}>
                 <View style={styles.cardTitleWrap}>
@@ -472,6 +479,15 @@ export default function StaffBookingListScreen() {
       <StaffBottomNav active="work" />
       </View>
     </SafeAreaView>
+  );
+
+  return (
+    <SplitPane
+      detail={selected ? <StaffBookingChatScreen key={selected} idOverride={String(selected)} onClose={() => setSelected(null)} /> : null}
+      emptyText="Pilih booking di daftar untuk melihat detailnya."
+    >
+      {screen}
+    </SplitPane>
   );
 }
 
