@@ -10,7 +10,6 @@ import { SpkFilmPartsCard } from '@/components/staff/SpkFilmPartsCard';
 import { SpkAddServicesCard, type SpkServicesInfo } from '@/components/staff/SpkAddServicesCard';
 import { SpkFailureCard } from '@/components/staff/SpkFailureCard';
 import { CollapsibleSection } from '@/components/staff/CollapsibleSection';
-import { SpkSharedMaterialsCard } from '@/components/staff/SpkSharedMaterialsCard';
 import { SkeletonCards } from '@/components/ui/Skeleton';
 import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
@@ -180,12 +179,15 @@ export default function SpkDetailScreen() {
   // Layanan booking yang boleh ditambah dari SPK; servicesVersion memuat ulang kartu Produk per Bagian setelah layanan bertambah.
   const [services, setServices] = useState<SpkServicesInfo | null>(null);
   const [servicesVersion, setServicesVersion] = useState(0);
+  // Pemakaian gulungan PPF/WF untuk SPK ini (hanya baca; dicatat lewat menu Produk PPF/WF).
+  const [rollUsages, setRollUsages] = useState<{ items: { id: number; roll_code: string | null; product: string | null; meters: number; note: string | null; by: string | null }[]; total_meters: number } | null>(null);
 
   const fetchSpk = useCallback(() => {
-    return staffApiFetch<{ data: SpkDetail; duration?: DurationInfo | null; services?: SpkServicesInfo | null; vehicle?: { shows_fuel: boolean; shows_battery: boolean; locked: string[] } }>(`/api/staff/spks/${id}`)
+    return staffApiFetch<{ data: SpkDetail; duration?: DurationInfo | null; services?: SpkServicesInfo | null; roll_usages?: { items: { id: number; roll_code: string | null; product: string | null; meters: number; note: string | null; by: string | null }[]; total_meters: number }; vehicle?: { shows_fuel: boolean; shows_battery: boolean; locked: string[] } }>(`/api/staff/spks/${id}`)
       .then((res) => {
         const d = res.data;
         setServices(res.services ?? null);
+        setRollUsages(res.roll_usages ?? null);
         if (res.vehicle) setVehicleInfo(res.vehicle);
         setSpk(d);
         setDuration(res.duration ?? null);
@@ -350,37 +352,7 @@ export default function SpkDetailScreen() {
     }
   };
 
-  // Jam keluar langsung tercatat dan staf toko mendapat notifikasi "SPK Selesai"; dari aplikasi tidak bisa dibatalkan, jadi minta konfirmasi dulu.
-  const confirmCheckOut = () => {
-    if (saving) return;
-    Alert.alert(
-      'Tandai kendaraan keluar?',
-      'Jam keluar dicatat sekarang dan staf toko diberi tahu. Jam ini tidak bisa dibatalkan dari aplikasi.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Tandai Keluar', onPress: handleCheckOut },
-      ],
-    );
-  };
-
-  const handleCheckOut = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await staffApiFetch(`/api/staff/spks/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(buildPayload({ checked_out_at: new Date().toISOString() })),
-      });
-      hapticSuccess();
-      fetchSpk();
-    } catch (err) {
-      hapticError();
-      Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Gagal menandai keluar.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  // Jam keluar tidak lagi ditandai dari sini: terisi otomatis saat penjaga memverifikasi Surat Izin Keluar (2026-12-18).
   const topBar = (
     <View style={styles.header}>
       <Pressable onPress={() => router.back()} style={styles.backButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kembali">
@@ -469,16 +441,6 @@ export default function SpkDetailScreen() {
               </View>
             </View>
 
-            {!finished ? (
-              <PressableScale style={styles.checkoutBtn} onPress={confirmCheckOut} disabled={saving} accessibilityRole="button" accessibilityLabel="Tandai kendaraan keluar">
-                <Text style={styles.checkoutBtnText}>Tandai kendaraan keluar</Text>
-              </PressableScale>
-            ) : null}
-          </View>
-
-          {/* Data lembar penerimaan sudah tersimpan: hanya bisa dilihat */}
-          <View style={styles.lockBanner}>
-            <Text style={styles.lockBannerText}>Data lembar penerimaan sudah tersimpan dan hanya bisa dilihat di sini, kecuali No. Rangka. Perubahan lain lewat admin panel oleh akun akses penuh.</Text>
           </View>
 
           {/* SPK manual: installer dan tautan ke booking */}
@@ -509,12 +471,12 @@ export default function SpkDetailScreen() {
 
           {/* Lama pengerjaan booking (PPF / Kaca Film): baru pasti setelah kondisi kendaraan diperiksa */}
           {duration?.can_change ? (
-            <CollapsibleSection icon="time-outline" title="Lama pengerjaan" meta={`${durationDraft} hari kerja`} defaultOpen={!duration.confirmed}>
-              <Text style={styles.fieldLabel}>
-                {duration.confirmed
-                  ? `Sekarang ${duration.days} hari kerja${duration.end_date ? `, selesai sekitar ${new Date(duration.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}. Kalau perlu berubah, sesuaikan di sini.`
-                  : `Perkiraan awal ${duration.days} hari kerja${duration.end_date ? `, selesai sekitar ${new Date(duration.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}. Pelanggan belum melihat angka ini. Setelah kondisi kendaraan diperiksa, tetapkan di sini; baru saat itu pelanggan diberi tahu.`}
-              </Text>
+            <CollapsibleSection icon="time-outline" title="Lama pengerjaan" needsAttention={!duration.confirmed} meta={`${durationDraft} hari kerja`} defaultOpen={!duration.confirmed}>
+              {duration.confirmed ? (
+                <Text style={styles.fieldLabel}>
+                  {`Sekarang ${duration.days} hari kerja${duration.end_date ? `, selesai sekitar ${new Date(duration.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}. Kalau perlu berubah, sesuaikan di sini.`}
+                </Text>
+              ) : null}
               <View style={styles.stepperRow}>
                 <Pressable style={styles.stepBtn} onPress={() => stepDuration(-1)} disabled={saving || durationDraft <= duration.min} accessibilityRole="button" accessibilityLabel="Kurangi satu hari">
                   <Ionicons name="remove" size={22} color={colors.textPrimary} />
@@ -554,7 +516,7 @@ export default function SpkDetailScreen() {
           ) : null}
 
           {/* Memo barang dari SPK ini */}
-          <CollapsibleSection icon="archive-outline" title="Memo barang" meta={spk.material_memos && spk.material_memos.length > 0 ? `${spk.material_memos.length} memo` : null}>
+          <CollapsibleSection icon="archive-outline" title="Memo barang" needsAttention={!spk.material_memos || spk.material_memos.length === 0} meta={spk.material_memos && spk.material_memos.length > 0 ? `${spk.material_memos.length} memo` : null}>
             {spk.material_memos && spk.material_memos.length > 0 ? (
               spk.material_memos.map((m) => (
                 <Pressable
@@ -602,8 +564,24 @@ export default function SpkDetailScreen() {
             ) : null}
           </CollapsibleSection>
 
+          {/* Pemakaian roll PPF/WF untuk SPK ini (hanya baca) */}
+          <CollapsibleSection icon="layers-outline" title="Pemakaian roll" needsAttention={!rollUsages || rollUsages.items.length === 0} meta={rollUsages && rollUsages.items.length > 0 ? `${rollUsages.total_meters.toLocaleString('id-ID')} m` : null}>
+            {rollUsages && rollUsages.items.length > 0 ? (
+              rollUsages.items.map((u) => (
+                <View key={u.id} style={styles.linkRow}>
+                  <Text style={styles.linkRowTitle} numberOfLines={2}>
+                    {u.roll_code ?? '—'}{u.product ? ` · ${u.product}` : ''}{u.by ? ` · ${u.by}` : ''}{u.note ? ` · ${u.note}` : ''}
+                  </Text>
+                  <Text style={styles.linkRowTitle}>{u.meters.toLocaleString('id-ID')} m</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.fieldLabel}>Belum ada pemakaian roll untuk SPK ini. Dicatat lewat menu Produk PPF/WF.</Text>
+            )}
+          </CollapsibleSection>
+
           {/* Data kendaraan */}
-          <CollapsibleSection icon="car-sport-outline" title="Data kendaraan" meta={vehiclePlate.trim() || spk.vehicle_plate || null}>
+          <CollapsibleSection icon="car-sport-outline" title="Data kendaraan" needsAttention={!(vehiclePlate.trim() || spk.vehicle_plate)} meta={vehiclePlate.trim() || spk.vehicle_plate || null}>
 
             <Field label="No. Polisi" styles={styles} focusColor={colors.accent} placeholder="B 1234 ABC" placeholderTextColor={colors.textMuted} value={vehiclePlate} locked autoCapitalize="characters" />
             <Field label="No. Rangka" styles={styles} focusColor={colors.accent} placeholder="Nomor rangka (VIN)" placeholderTextColor={colors.textMuted} value={vehicleVin} onChangeText={setVehicleVin} autoCapitalize="characters" />
@@ -696,7 +674,6 @@ export default function SpkDetailScreen() {
           {/* Produk per Bagian (daftar panel PPF Part diisi di sini, 2026-11-28) */}
           {spk.booking ? <SpkAddServicesCard spkId={Number(id)} info={services} onAdded={() => { fetchSpk(); setServicesVersion((v) => v + 1); }} /> : null}
           {spk.booking ? <SpkFilmPartsCard key={servicesVersion} spkId={Number(id)} /> : null}
-          {spk.booking && spk.booking_id ? <SpkSharedMaterialsCard spkId={Number(id)} /> : null}
           {spk.booking && spk.booking_id ? <SpkFailureCard spkId={Number(id)} bookingId={spk.booking_id} /> : null}
 
           {/* Daftar periksa */}
@@ -705,7 +682,7 @@ export default function SpkDetailScreen() {
             const done = rows.filter((r) => r.is_checked).length;
 
             return (
-              <CollapsibleSection key={category} icon={CATEGORY_ICONS[category]} title={CATEGORY_LABELS[category]} meta={rows.length > 0 ? `${done}/${rows.length}` : null}>
+              <CollapsibleSection key={category} icon={CATEGORY_ICONS[category]} title={CATEGORY_LABELS[category]} needsAttention={rows.length > 0 && done === 0} meta={rows.length > 0 ? `${done}/${rows.length}` : null}>
                 <View style={styles.checklist}>
                   {rows.map((row, index) => (
                     <Pressable
@@ -781,8 +758,6 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
     timeValue: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     timeEmpty: { color: isDark ? '#4b4b57' : '#c3c3cd' },
     timeDate: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
-    checkoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 54, borderRadius: 18, backgroundColor: colors.accent },
-    checkoutBtnText: { color: '#ffffff', fontWeight: '600', fontSize: fontSize.base },
 
     lockBanner: { paddingHorizontal: 4 },
     lockBannerText: { fontSize: 13, fontWeight: '400', lineHeight: 19, color: colors.textSecondary },

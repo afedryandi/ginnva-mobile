@@ -19,6 +19,9 @@ import { useStaffAuth } from '@/lib/staff-auth-context';
 interface StaffBooking {
   id: number;
   booking_number: string;
+  // Kategori booking; hanya diberi label bila bukan Penjualan.
+  booking_category?: string;
+  booking_category_label?: string;
   service_type: string;
   preferred_date: string;
   duration_days: number | null;
@@ -456,6 +459,7 @@ export default function StaffBookingListScreen() {
               <View style={styles.cardFooter}>
                 <T style={styles.footerText} numberOfLines={1}>
                   {item.booking_number}
+                  {item.booking_category && item.booking_category !== 'penjualan' ? `  ·  ${item.booking_category_label ?? item.booking_category}` : ''}
                   {item.current_stage && item.status !== 'cancelled' ? `  ·  ${STAGE_LABEL[item.current_stage] ?? item.current_stage}` : ''}
                 </T>
                 <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

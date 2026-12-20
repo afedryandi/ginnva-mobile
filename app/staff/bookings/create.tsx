@@ -61,6 +61,13 @@ const SOURCES: { value: 'walk_in' | 'whatsapp'; label: string }[] = [
   { value: 'whatsapp', label: 'WhatsApp' },
 ];
 
+// Kategori booking: Giveaway dan Maintenance tetap lewat alur booking biasa tetapi bukan penjualan (hanya peran tertentu yang boleh memilih).
+const CATEGORIES: { value: 'penjualan' | 'giveaway' | 'maintenance'; label: string }[] = [
+  { value: 'penjualan', label: 'Penjualan' },
+  { value: 'giveaway', label: 'Giveaway' },
+  { value: 'maintenance', label: 'Maintenance' },
+];
+
 const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 
 const POWERS: { value: string; label: string }[] = [
@@ -97,6 +104,8 @@ export default function CreateBookingScreen() {
   const isFullAccess = staff?.role === 'super_admin' || staff?.role === 'direksi';
 
   const [source, setSource] = useState<'walk_in' | 'whatsapp'>('walk_in');
+  const [category, setCategory] = useState<'penjualan' | 'giveaway' | 'maintenance'>('penjualan');
+  const canSetCategory = staff?.can_set_booking_category === true;
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
 
@@ -246,6 +255,7 @@ export default function CreateBookingScreen() {
         method: 'POST',
         body: JSON.stringify({
           source,
+          ...(canSetCategory && category !== 'penjualan' ? { booking_category: category } : {}),
           customer_name: customerName.trim(),
           phone_number: phone.trim(),
           ...(isFullAccess ? { store_id: storeId } : {}),
@@ -301,6 +311,12 @@ export default function CreateBookingScreen() {
           <View style={styles.section}>
             {sectionHead('Pelanggan')}
             <View style={styles.optionRow}>{SOURCES.map((s) => chip(s.label, source === s.value, () => setSource(s.value), s.value))}</View>
+            {canSetCategory ? (
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Kategori</Text>
+                <View style={styles.optionRow}>{CATEGORIES.map((c) => chip(c.label, category === c.value, () => setCategory(c.value), c.value))}</View>
+              </View>
+            ) : null}
             <Field label="Nama" styles={styles} focusColor={colors.accent} placeholder="Nama pelanggan" placeholderTextColor={colors.textMuted} value={customerName} onChangeText={setCustomerName} maxLength={255} />
             <Field label="No. WhatsApp / Telepon" styles={styles} focusColor={colors.accent} placeholder="08xxxxxxxxxx" placeholderTextColor={colors.textMuted} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={50} />
           </View>

@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import BookingPicker, { BookingOption } from '@/components/staff/BookingPicker';
 import SpkPicker, { SpkOption } from '@/components/staff/SpkPicker';
+import MemoLinesEditor, { MemoLine, toPayload } from '@/components/staff/MemoLinesEditor';
 import { AppText as Text, AppTextInput as TextInput } from '@/components/ui/AppText';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { FadeInUp } from '@/components/ui/FadeInUp';
@@ -88,6 +89,12 @@ export default function CreateMemoScreen() {
   const fromSpk = Number(params.spkId) > 0;
   const carriedLocked = (carried?: string) => fromSpk && !!carried?.trim();
   const [notes, setNotes] = useState('');
+  // Alur admin (2026-12-17): admin mengajukan lengkap dengan installer pengambil dan daftar barang.
+  const isAdminRequester = !!staff?.can_request_memo;
+  const [pickupStaff, setPickupStaff] = useState<{ id: number; name: string }[]>([]);
+  const [takenBy, setTakenBy] = useState<{ id: number; name: string } | null>(null);
+  const [pickupSearch, setPickupSearch] = useState('');
+  const [lines, setLines] = useState<MemoLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +104,18 @@ export default function CreateMemoScreen() {
       .then((res) => setStores(res.data ?? []))
       .catch(() => setStores([]));
   }, [isFullAccess]);
+
+  // Karyawan dicari lewat nama (server membatasi 20 hasil), bukan memuat semuanya.
+  useEffect(() => {
+    if (!isAdminRequester || takenBy) return;
+    const t = setTimeout(() => {
+      staffApiFetch<{ data: { id: number; name: string }[] }>(`/api/staff/memos/pickup-staff?search=${encodeURIComponent(pickupSearch.trim())}`)
+        .then((res) => setPickupStaff(res.data ?? []))
+        .catch(() => setPickupStaff([]));
+    }, 300);
+
+    return () => clearTimeout(t);
+  }, [isAdminRequester, pickupSearch, takenBy]);
 
   // Isi awal dari layar SPK (params): SPK, nomornya, toko (akses penuh), dan kendaraan. Hanya sekali saat layar dibuka.
   useEffect(() => {
@@ -172,6 +191,14 @@ export default function CreateMemoScreen() {
       setError('Isi merek, model, dan plat nomor kendaraan.');
       return;
     }
+    if (isAdminRequester && !takenBy) {
+      setError('Pilih installer yang mengambil barang.');
+      return;
+    }
+    if (isAdminRequester && lines.length === 0) {
+      setError('Tambahkan minimal satu barang yang diminta.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -188,6 +215,7 @@ export default function CreateMemoScreen() {
           booking_id: booking?.id ?? null,
           notes: notes.trim() || null,
           ...(isFullAccess ? { store_id: storeId } : {}),
+          ...(isAdminRequester ? { taken_by_user_id: takenBy?.id ?? null, lines: toPayload(lines) } : {}),
         }),
       });
       hapticSuccess();
@@ -325,6 +353,57 @@ export default function CreateMemoScreen() {
               </View>
             </Section>
           </FadeInUp>
+
+          {isAdminRequester ? (
+            <>
+              <FadeInUp index={3}>
+                <Section icon="person-outline" title="Installer Pengambil" hint="Installer yang meminta dan akan mengambil barang." styles={styles} accentText={accentText}>
+                  {takenBy ? (
+                    <View style={styles.storeChips}>
+                      <View style={[styles.storeChip, styles.storeChipActive]}>
+                        <Text style={[styles.storeChipText, styles.storeChipTextActive]}>{takenBy.name}</Text>
+                      </View>
+                      <Pressable
+                        style={styles.storeChip}
+                        onPress={() => {
+                          hapticLight();
+                          setTakenBy(null);
+                          setPickupSearch('');
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Ganti installer pengambil"
+                      >
+                        <Text style={styles.storeChipText}>Ganti</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      <TextInput style={styles.input} placeholder="Cari nama installer" placeholderTextColor={colors.textMuted} value={pickupSearch} onChangeText={setPickupSearch} autoCapitalize="words" />
+                      {pickupStaff.map((p) => (
+                        <Pressable
+                          key={p.id}
+                          style={[styles.input, { justifyContent: 'center' }]}
+                          onPress={() => {
+                            hapticLight();
+                            setTakenBy(p);
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.storeChipText}>{p.name}</Text>
+                        </Pressable>
+                      ))}
+                      {pickupStaff.length === 0 ? <Text style={styles.helperText}>Tidak ada karyawan dengan nama itu.</Text> : null}
+                    </View>
+                  )}
+                </Section>
+              </FadeInUp>
+              <FadeInUp index={3}>
+                <Section icon="cube-outline" title="Barang yang Diminta" styles={styles} accentText={accentText}>
+                  <MemoLinesEditor lines={lines} onChange={setLines} colors={colors} isDark={isDark} />
+                </Section>
+              </FadeInUp>
+            </>
+          ) : null}
 
           <FadeInUp index={4}>
             <Section icon="chatbox-ellipses-outline" title="Catatan" optional styles={styles} accentText={accentText}>

@@ -217,6 +217,7 @@ export default function StaffBookingChatScreen() {
   const [activeTab, setActiveTab] = useState<'ringkasan' | 'chat'>(tab === 'chat' ? 'chat' : 'ringkasan');
   const [summary, setSummary] = useState<{
     bookingNumber: string | null;
+    categoryLabel?: string | null;
     service: string | null;
     time: string | null;
     durationDays: number | null;
@@ -470,6 +471,8 @@ export default function StaffBookingChatScreen() {
         vehicle_variant?: string | null;
         vehicle_color?: string | null;
         booking_number?: string;
+        booking_category?: string;
+        booking_category_label?: string;
         service_type?: string | null;
         product_ppf?: boolean;
         ppf_exterior?: boolean;
@@ -484,6 +487,7 @@ export default function StaffBookingChatScreen() {
       .then((res) => {
         setSummary({
           bookingNumber: res.data.booking_number ?? null,
+          categoryLabel: res.data.booking_category && res.data.booking_category !== 'penjualan' ? (res.data.booking_category_label ?? res.data.booking_category) : null,
           service: withPpfArea(res.data.service_type, res.data.product_ppf, res.data.ppf_exterior, res.data.ppf_interior),
           time: res.data.preferred_time ?? null,
           durationDays: res.data.duration_days ?? null,
@@ -1531,6 +1535,9 @@ export default function StaffBookingChatScreen() {
     bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller
       ? { key: 'complete', icon: 'checkmark-circle-outline', title: 'Selesaikan Booking', hint: 'Tandai booking ini selesai', onPress: () => setCompleteModalOpen(true) }
       : null,
+    (bookingStatus === 'completed' || (bookingStatus === 'confirmed' && qcReady)) && (staff?.can_issue_exit_permit === true || staff?.can_verify_exit_permit === true)
+      ? { key: 'exitpermit', icon: 'shield-checkmark-outline', title: 'Surat Izin Keluar', hint: 'Izin mobil keluar toko: terbitkan atau periksa kode', onPress: () => router.push({ pathname: '/staff/bookings/exit-permit', params: { bookingId: String(bookingId) } } as never) }
+      : null,
     isOpenBooking && !!waInfo
       ? { key: 'whatsapp', icon: 'logo-whatsapp', title: 'Kabari Pelanggan via WhatsApp', hint: 'Kirim kabar ke pelanggan memakai template pesan', tone: 'success' as const, onPress: () => setWaModalOpen(true) }
       : null,
@@ -1563,7 +1570,7 @@ export default function StaffBookingChatScreen() {
       </Pressable>
       <View style={styles.headerCenter}>
         <Text style={styles.headerName} numberOfLines={1}>{vehicleInfo?.plate ?? summary?.customerName ?? 'Detail Booking'}</Text>
-        {summary?.bookingNumber ? <Text style={styles.headerSub} numberOfLines={1}>{summary.bookingNumber}</Text> : null}
+        {summary?.bookingNumber ? <Text style={styles.headerSub} numberOfLines={1}>{summary.bookingNumber}{summary.categoryLabel ? `  ·  ${summary.categoryLabel}` : ''}</Text> : null}
       </View>
       {canManageProgress && bookingActions.length > 0 ? (
         <Pressable onPress={() => setActionsOpen(true)} style={styles.actionsButton} accessibilityRole="button" accessibilityLabel="Buka menu aksi booking">

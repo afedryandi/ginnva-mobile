@@ -8,10 +8,12 @@ import {
   RefreshControl,
   Modal,
   Alert,
+  ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { MemoSharedCyclesCard } from '@/components/staff/MemoSharedCyclesCard';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +28,7 @@ import { useAppTheme } from '@/lib/theme-context';
 import { useStaffAuth } from '@/lib/staff-auth-context';
 import { useKeyboardLift } from '@/lib/use-keyboard-lift';
 import BookingPicker, { BookingOption } from '@/components/staff/BookingPicker';
+import MemoLinesEditor, { MemoLine, toPayload } from '@/components/staff/MemoLinesEditor';
 
 // Tautan memo ke booking disembunyikan dulu (2026-11-17); ubah ke true untuk menampilkannya lagi. Tautan yang sudah ada tidak diubah.
 const SHOW_BOOKING_LINK = false;
@@ -67,6 +70,14 @@ interface MemoDetail {
   can_hand_over?: boolean;
   can_record_return?: boolean;
   can_request_more?: boolean;
+  // Alur admin (2026-12-17): daftar barang dari admin; gudang menekan Serahkan (stok berkurang di situ) atau mengembalikan ke admin.
+  uses_request_lines?: boolean;
+  // Kemasan bernomor bahan pakai bersama: yang harus diserahkan (suggested) atau yang dibawa memo ini.
+  shared_packs?: { item_id: number; name: string; suggested: boolean; codes: string[] }[];
+  can_serahkan?: boolean;
+  addition_round?: number;
+  taken_by?: { name: string } | null;
+  request_lines?: { id: number; round: number; item_type: 'raw_material' | 'consumable_item'; item_id: number; item_name: string; unit: string | null; qty: string; note: string | null; handed_over_at: string | null }[];
 }
 
 interface SearchResult {
@@ -132,7 +143,8 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
   // persetujuan dan tombol Setujui/Tolak/Selesai Diserahkan/Minta Tambahan (aturan siapa boleh apa ada di server).
   const isRequest = mode === 'request';
   const [requestBusy, setRequestBusy] = useState(false);
-  const [reqPrompt, setReqPrompt] = useState<null | { key: 'reject' | 'more'; title: string; label: string; confirm: string }>(null);
+  const [reqLines, setReqLines] = useState<MemoLine[]>([]);
+  const [reqPrompt, setReqPrompt] = useState<null | { key: 'reject' | 'more' | 'return'; title: string; label: string; confirm: string }>(null);
   const [reqPromptValue, setReqPromptValue] = useState('');
   // Akun yang hanya boleh melihat memo tidak diberi tombol tambah/koreksi/kembalikan/hapus (server juga menolak).
   const [canModify, setCanModify] = useState(false);
@@ -148,7 +160,8 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
   // Memo pengajuan: gudang boleh mengubah barang hanya selagi disetujui dan belum terkunci; bendera datang bersama memonya.
   useEffect(() => {
     if (!isRequest || !memo) return;
-    const editable = memo.can_hand_over === true && memo.is_locked !== true;
+    // Memo dengan daftar dari admin: gudang tidak mengubah isi (hanya Serahkan atau Batalkan Pengajuan).
+    const editable = memo.can_hand_over === true && memo.is_locked !== true && memo.uses_request_lines !== true;
     setCanModify(editable);
     setCanCorrect(editable);
     setCanClose(false);
@@ -801,8 +814,36 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
       Alert.alert('Isi Dulu', 'Isi teksnya dulu.');
       return;
     }
-    const ok = reqPrompt.key === 'reject' ? await actRequest('/reject', { reason: value }) : await actRequest('/resubmit', { note: value });
+    if (reqPrompt.key === 'more' && memo?.uses_request_lines && reqLines.length === 0) {
+      Alert.alert('Isi Dulu', 'Tambahkan minimal satu barang.');
+      return;
+    }
+    const ok = reqPrompt.key === 'reject'
+      ? await actRequest('/reject', { reason: value })
+      : reqPrompt.key === 'return'
+        ? await actRequest('/return-to-requester', { reason: value })
+        : await actRequest('/resubmit', { note: value, ...(memo?.uses_request_lines ? { lines: toPayload(reqLines) } : {}) });
     if (ok) setReqPrompt(null);
+  };
+
+  const confirmSerahkan = () => {
+    Alert.alert(
+      'Serahkan Semua Barang?',
+      'Pastikan barang yang kamu ambil sama dengan daftar. Stok langsung berkurang dan memo terkunci. Kalau tidak sama, pilih Batalkan Pengajuan.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Serahkan', onPress: () => actRequest('/serahkan') },
+      ]
+    );
+  };
+
+  // Ajukan ulang / minta tambahan memo alur admin: daftar yang ditolak terisi otomatis, tambahan mulai kosong.
+  const openMoreForm = () => {
+    if (!memo) return;
+    const rejected = memo.request_status === 'rejected';
+    setReqLines(rejected ? (memo.request_lines ?? []).filter((l) => l.round === (memo.addition_round ?? 0) && !l.handed_over_at).map((l) => ({ item_type: l.item_type, item_id: l.item_id, item_name: l.item_name, unit: l.unit, qty: String(Number(l.qty)), note: l.note ?? undefined })) : []);
+    setReqPromptValue('');
+    setReqPrompt({ key: 'more', title: rejected ? 'Ajukan Ulang' : 'Minta Tambahan', label: rejected ? 'Catatan untuk penyetuju' : 'Apa yang perlu ditambah?', confirm: 'Kirim' });
   };
 
   const confirmComplete = () => {
@@ -1125,6 +1166,28 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
         </View>
       ) : null}
 
+      {isRequest && memo && memo.uses_request_lines ? (
+        <View style={[styles.reqStatusCard, styles.reqStatusInfo]}>
+          {memo.taken_by ? <Text style={styles.reqStatusText}>Installer pengambil: {memo.taken_by.name}</Text> : null}
+          {(memo.request_lines ?? []).filter((l) => !l.handed_over_at).length > 0 ? <Text style={styles.reqStatusTitle}>Barang yang diminta</Text> : null}
+          {(memo.request_lines ?? []).filter((l) => !l.handed_over_at).map((l) => (
+            <Text key={l.id} style={styles.reqStatusText}>{'• '}{l.item_name}: {Number(l.qty)}{l.unit ? ` ${l.unit}` : ''}{l.note ? ` (${l.note})` : ''}</Text>
+          ))}
+        </View>
+      ) : null}
+
+      {isRequest && memo && (memo.shared_packs ?? []).length > 0 ? (
+        <View style={[styles.reqStatusCard, styles.reqStatusInfo]}>
+          <Text style={styles.reqStatusTitle}>{memo.shared_packs![0].suggested ? 'Kemasan yang diserahkan' : 'Kemasan yang dibawa'}</Text>
+          {memo.shared_packs!.map((p) => (
+            <Text key={p.item_id} style={styles.reqStatusText}>{'• '}{p.name}: {p.codes.join(', ')}</Text>
+          ))}
+          {memo.shared_packs![0].suggested ? <Text style={styles.reqStatusText}>Serahkan kemasan yang kodenya tertera (yang sudah dibuka lebih dulu). Kemasan otomatis tercatat dibawa saat memo diserahkan.</Text> : null}
+        </View>
+      ) : null}
+
+      {memo ? <View style={{ paddingHorizontal: 16 }}><MemoSharedCyclesCard memoId={memo.id} canEdit={memo.is_locked !== true || memo.can_record_return === true} /></View> : null}
+
       {loading ? (
         <View style={styles.listContent}>
           <View style={styles.infoCard}>
@@ -1201,7 +1264,19 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
                   </PressableScale>
                 </View>
               ) : null}
-              {memo.can_hand_over ? (
+              {memo.can_hand_over && memo.uses_request_lines ? (
+                <View style={styles.reqFooterRow}>
+                  <PressableScale style={[styles.reqBtn, styles.reqBtnGhost]} disabled={requestBusy} onPress={() => { setReqPromptValue(''); setReqPrompt({ key: 'return', title: 'Batalkan Pengajuan', label: 'Apa yang tidak sesuai?', confirm: 'Batalkan Pengajuan' }); }}>
+                    <Text style={[styles.reqBtnText, { color: colors.danger }]}>Batalkan Pengajuan</Text>
+                  </PressableScale>
+                  {memo.can_serahkan ? (
+                    <PressableScale style={[styles.reqBtn, styles.reqBtnPrimary, requestBusy && styles.reqBtnOff]} disabled={requestBusy} onPress={confirmSerahkan}>
+                      {requestBusy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.reqBtnTextOn}>Serahkan</Text>}
+                    </PressableScale>
+                  ) : null}
+                </View>
+              ) : null}
+              {memo.can_hand_over && !memo.uses_request_lines ? (
                 <View style={styles.reqFooterRow}>
                   {canModify ? (
                     <PressableScale style={[styles.reqBtn, styles.reqBtnGhost]} disabled={requestBusy} onPress={openAddModal}>
@@ -1221,7 +1296,7 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
                 <PressableScale
                   style={[styles.reqBtn, styles.reqBtnPrimary]}
                   disabled={requestBusy}
-                  onPress={() => { setReqPromptValue(''); setReqPrompt({ key: 'more', title: memo.request_status === 'rejected' ? 'Ajukan Ulang' : 'Minta Tambahan', label: memo.request_status === 'rejected' ? 'Catatan untuk penyetuju' : 'Apa yang perlu ditambah?', confirm: 'Kirim' }); }}
+                  onPress={openMoreForm}
                 >
                   <Text style={styles.reqBtnTextOn}>{memo.request_status === 'rejected' ? 'Ajukan Ulang' : 'Minta Tambahan'}</Text>
                 </PressableScale>
@@ -1239,7 +1314,13 @@ export default function MemoDetailScreen({ mode = 'direct' }: { mode?: 'direct' 
           <View style={[styles.reqModalCard, { marginBottom: lift }, keyboardVisible && { paddingBottom: 20 }]}>
             <Text style={styles.reqModalTitle}>{reqPrompt?.title}</Text>
             <Text style={styles.reqFieldLabel}>{reqPrompt?.label}</Text>
-            <TextInput style={styles.reqInput} value={reqPromptValue} onChangeText={setReqPromptValue} multiline autoFocus placeholderTextColor={colors.textMuted} />
+            <TextInput style={styles.reqInput} value={reqPromptValue} onChangeText={setReqPromptValue} multiline autoFocus={!(reqPrompt?.key === 'more' && memo?.uses_request_lines)} placeholderTextColor={colors.textMuted} />
+            {reqPrompt?.key === 'more' && memo?.uses_request_lines ? (
+              <ScrollView style={{ maxHeight: windowHeight * 0.4 }} keyboardShouldPersistTaps="handled">
+                <Text style={styles.reqFieldLabel}>Barang yang diminta</Text>
+                <MemoLinesEditor lines={reqLines} onChange={setReqLines} colors={colors} isDark={isDark} />
+              </ScrollView>
+            ) : null}
             <View style={styles.reqFooterRow}>
               <PressableScale style={[styles.reqBtn, styles.reqBtnGhost]} onPress={() => setReqPrompt(null)}><Text style={styles.reqBtnText}>Batal</Text></PressableScale>
               <PressableScale style={[styles.reqBtn, styles.reqBtnPrimary, requestBusy && styles.reqBtnOff]} disabled={requestBusy} onPress={confirmReqPrompt}>

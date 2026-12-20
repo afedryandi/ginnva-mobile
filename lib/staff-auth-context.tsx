@@ -25,6 +25,11 @@ interface StaffUser {
   can_create_spk?: boolean;
   // Tombol Buat Booking (walk-in atau WhatsApp): staf toko dengan menu Booking; installer dan partner tidak. Opsional: sesi lama belum memilikinya.
   can_create_booking?: boolean;
+  // Boleh memilih kategori Giveaway atau Maintenance di Buat Booking (store manager, SPV finance, admin, akses penuh). Opsional: sesi lama belum memilikinya.
+  can_set_booking_category?: boolean;
+  // Surat izin keluar kendaraan: kasir/admin menerbitkan, penjaga memeriksa kode. Opsional: sesi lama belum memilikinya.
+  can_issue_exit_permit?: boolean;
+  can_verify_exit_permit?: boolean;
   // Opsional: sesi lama (sebelum flag ada) belum memilikinya.
   can_decide_booking_requests?: boolean;
   has_quotation_access: boolean;
@@ -172,8 +177,8 @@ export function useStaffAuth(): StaffAuthContextValue {
   return ctx;
 }
 
-/** Apakah akun ini wajib absen. Sesi lama tanpa flag memakai role: direksi tidak wajib. */
+/** Apakah akun ini wajib absen. Sesi lama tanpa flag memakai role: direksi dan admin (Tab kantor) tidak wajib. */
 export function isAttendanceRequired(staff: Pick<StaffUser, 'attendance_required' | 'role' | 'roles'> | null | undefined): boolean {
   if (!staff) return true;
-  return staff.attendance_required ?? !(staff.roles ?? [staff.role]).includes('direksi');
+  return staff.attendance_required ?? !(staff.roles ?? [staff.role]).some((role) => role === 'direksi' || role === 'admin');
 }

@@ -15,6 +15,8 @@ import { useHideNavOnScroll } from '@/lib/staff-nav-visibility';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { FadeInUp } from '@/components/ui/FadeInUp';
 
+const MAINTENANCE_MENU_ENABLED = false;
+
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const ROLE_LABEL: Record<string, string> = {
@@ -238,6 +240,11 @@ export default function StaffHomeScreen() {
       // flag memakai akses Booking seperti sebelumnya.
       visible: staff?.has_spk_access ?? staff?.has_booking_access,
     },
+    // Penjaga: memeriksa kode surat izin keluar kendaraan tanpa perlu menu Booking (rancangan 2026-12-15).
+    { key: 'exitpermits', icon: 'shield-checkmark-outline' as const, title: 'Izin Keluar Kendaraan', visible: staff?.can_verify_exit_permit === true, onPress: () => router.push('/staff/exit-permits' as never) },
+    // Maintenance PPF: staf membuatkan booking untuk pelanggan yang sudah dihubungi (2026-12-18). DISEMBUNYIKAN dulu: kuota maintenance di garansi
+    // belum pernah diisi, jadi maintenance masih dicatat manual lewat Buat Booking (kategori Maintenance). Ubah MAINTENANCE_MENU_ENABLED untuk menampilkannya.
+    { key: 'maintenance', icon: 'construct-outline' as const, title: 'Jadwal Maintenance', visible: MAINTENANCE_MENU_ENABLED && !!staff?.has_booking_access && staff?.role !== 'installer' && staff?.role !== 'partner', onPress: () => router.push('/staff/maintenance-schedules' as never) },
     { key: 'attendance', icon: 'finger-print-outline' as const, title: 'Absensi & Izin', visible: true, onPress: () => router.push('/staff/attendance' as never) },
     { key: 'payroll', icon: 'cash-outline' as const, title: 'Slip Gaji', visible: true, onPress: () => router.push('/staff/payroll' as never) },
     { key: 'profile', icon: 'person-circle-outline' as const, title: 'Profil Saya', visible: true, onPress: () => router.push('/staff/profile' as never) },

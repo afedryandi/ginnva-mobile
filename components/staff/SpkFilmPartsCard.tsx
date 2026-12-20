@@ -145,12 +145,10 @@ export function SpkFilmPartsCard({ spkId }: { spkId: number }) {
   };
 
   return (
-    <CollapsibleSection icon="layers-outline" title="Pilih Produk" meta={rows.length > 0 ? `${rows.length} bagian` : null} defaultOpen>
-      <Text style={styles.helper}>
-        {data.scope === 'partial'
-          ? 'Pilih panel yang jadi dipasang setelah mobil diperiksa, lalu produknya. Produk pertama menjadi produk utama booking.'
-          : 'Pilih bagian kendaraan dan produknya. Produk pertama menjadi produk utama booking.'}
-      </Text>
+    <CollapsibleSection icon="layers-outline" title="Pilih Produk" needsAttention={rows.length === 0} meta={rows.length > 0 ? `${rows.length} bagian` : null} defaultOpen>
+      {data.scope === 'partial' ? (
+        <Text style={styles.helper}>Pilih panel yang jadi dipasang setelah mobil diperiksa, lalu produknya. Produk pertama menjadi produk utama booking.</Text>
+      ) : null}
 
       {data.can_set_scope ? (
         <View style={styles.scopeBox}>

@@ -47,6 +47,12 @@ export default function StockScanner({ countMode = false, type, showManualInput 
     setLocked(true);
     setMessage(null);
 
+    // Label kemasan bernomor Bahan Pakai Bersama berisi kode PK-000123: dibuka di layar kemasan (status baru, dibawa, dibuka, habis).
+    if (!countMode && /^PK-\d+$/i.test(code)) {
+      router.replace({ pathname: '/staff/stock-packs/[code]', params: { code: code.toUpperCase() } } as never);
+      return;
+    }
+
     // QR Produk PPF/WF berisi kode polos berawalan INV-; tidak perlu bertanya ke server stok.
     if (allowInventory && /^INV-\S+$/i.test(code)) {
       router.replace({ pathname: '/staff/inventory/[code]', params: { code } } as never);
