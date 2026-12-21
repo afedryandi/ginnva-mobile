@@ -29,6 +29,18 @@ function isExpoGo(): boolean {
   return Constants.executionEnvironment === 'storeClient';
 }
 
+/**
+ * Huawei/Honor sejak 2019 tidak lagi boleh memasang Google Mobile Services (GMS) di perangkat baru (keputusan pemilik 2026-12-21: push
+ * notification boleh tidak jalan di perangkat begini, asalkan tidak memicu dialog galat "Something went wrong... Check that google play is
+ * enabled" dari sistem Android). Deteksi dari pabrikan perangkat — murah dan tidak butuh paket tambahan — supaya kita tidak pernah memanggil
+ * getExpoPushTokenAsync() (yang di Android jalan lewat Firebase Cloud Messaging, dan memicu dialog itu bila GMS tidak ada) di perangkat ini.
+ */
+function hasNoGoogleServices(): boolean {
+  if (Platform.OS !== 'android') return false;
+  const brand = `${Device.manufacturer ?? ''} ${Device.brand ?? ''}`.toLowerCase();
+  return brand.includes('huawei') || brand.includes('honor');
+}
+
 // Push payload datang dari server TANPA autentikasi (register-token pakai
 // skipAuth), jadi `data.route` tidak bisa dipercaya mentah-mentah — hanya
 // izinkan navigasi ke path yang memang ada di app ini.
@@ -64,6 +76,11 @@ export async function setupNotifications(): Promise<() => void> {
 
   if (!Device.isDevice) {
     console.log('[Notifications] Emulator — skipped.');
+    return () => {};
+  }
+
+  if (hasNoGoogleServices()) {
+    console.log('[Notifications] Perangkat tanpa Google Play Services (Huawei/Honor) — skipped.');
     return () => {};
   }
 
@@ -161,7 +178,7 @@ export async function linkTokenToCustomer(token: string): Promise<void> {
 }
 
 export async function getCurrentPushToken(): Promise<string | null> {
-  if (!Device.isDevice || isExpoGo()) return null;
+  if (!Device.isDevice || isExpoGo() || hasNoGoogleServices()) return null;
   try {
     const projectId =
       Constants.expoConfig?.extra?.eas?.projectId ??

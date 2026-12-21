@@ -449,7 +449,7 @@ export default function StaffHomeScreen() {
 
               <View style={styles.clockBlock}>
                 <View style={styles.clockRow}>
-                  <T style={styles.clockText}>{clockText}</T>
+                  <T style={styles.clockText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{clockText}</T>
                   <T style={styles.clockZone}>WIB</T>
                 </View>
                 <T style={styles.clockDate}>{dateText}</T>
@@ -650,7 +650,7 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     statusPillText: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
     clockBlock: { gap: 4 },
     clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    clockText: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    clockText: { flexShrink: 1, fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1.5, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     clockZone: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
     clockDate: { fontSize: 14, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
     ctaButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 54, borderRadius: 18, backgroundColor: colors.accent },

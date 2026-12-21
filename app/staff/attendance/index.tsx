@@ -534,7 +534,7 @@ export default function StaffAttendanceScreen() {
               </View>
 
               <View style={styles.heroClockRow}>
-                <T style={styles.heroClock}>{clockText}</T>
+                <T style={styles.heroClock} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{clockText}</T>
                 <T style={styles.heroZone}>WIB</T>
               </View>
 
@@ -819,7 +819,8 @@ function createStyles(colors: typeof darkColors, isDark: boolean) {
     heroDot: { width: 6, height: 6, borderRadius: 3 },
     heroPillText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
     heroClockRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    heroClock: { color: colors.textPrimary, fontSize: 48, lineHeight: 54, fontWeight: '700', letterSpacing: -1.8, fontVariant: ['tabular-nums'] },
+    // Jam tidak boleh terpecah ke dua baris di layar sempit: satu baris, mengecil bila perlu (flexShrink agar "WIB" tetap muat di sampingnya).
+    heroClock: { flexShrink: 1, color: colors.textPrimary, fontSize: 48, lineHeight: 54, fontWeight: '700', letterSpacing: -1.8, fontVariant: ['tabular-nums'] },
     heroZone: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
     heroAction: {},
     heroNote: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
