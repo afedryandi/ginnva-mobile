@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Toggle } from '@/components/ui/Toggle';
 import { View, Pressable, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, type TextInputProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { apiFetch } from '@/lib/api';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
 import { useStaffAuth } from '@/lib/staff-auth-context';
+import { useFormDraft } from '@/lib/form-draft';
 import { hapticSuccess, hapticError, hapticLight } from '@/lib/haptics';
 
 interface ServiceOption {
@@ -210,9 +211,45 @@ export default function CreateBookingScreen() {
   const fullDays = workingDays.filter((d) => (d.used ?? 0) >= (d.default_capacity ?? Infinity));
   const lightInfo = new Map((pickedDay?.light_slots ?? []).map((l) => [l.slot, l]));
 
+  // Jam dari draf dipasang lewat efek ini, karena ganti toko atau tanggal mengosongkan jam.
+  const draftTime = useRef<string | null>(null);
+
+  const clearDraft = useFormDraft({
+    ownerId: staff?.id,
+    formKey: 'booking',
+    values: { source, category, customerName, phone, selected, autoServices, ppfExterior, ppfInterior, ppfScope, storeId, date, time, plate, brand, model, variant, year, color, size, power, notes, confirm },
+    summary: [customerName.trim(), plate.trim()].filter(Boolean).join(' · '),
+    onResume: (d) => {
+      draftTime.current = d.time;
+      setSource(d.source);
+      setCategory(d.category);
+      setCustomerName(d.customerName);
+      setPhone(d.phone);
+      setSelected(d.selected);
+      setAutoServices(d.autoServices);
+      setPpfExterior(d.ppfExterior);
+      setPpfInterior(d.ppfInterior);
+      setPpfScope(d.ppfScope);
+      setStoreId(d.storeId);
+      // Tanggal yang sudah lewat tidak dipakai lagi.
+      setDate(d.date >= todayKey() ? d.date : '');
+      setPlate(d.plate);
+      setBrand(d.brand);
+      setModel(d.model);
+      setVariant(d.variant);
+      setYear(d.year);
+      setColor(d.color);
+      setSize(d.size);
+      setPower(d.power);
+      setNotes(d.notes);
+      setConfirm(d.confirm);
+    },
+  });
+
   // Slot jam layanan ringan untuk toko dan tanggal yang dipilih.
   useEffect(() => {
-    setTime(null);
+    setTime(draftTime.current);
+    draftTime.current = null;
     setSlots([]);
     if (!lightOnly || !effectiveStoreId || !date) return;
     apiFetch<{ data: { slots: { slot: string; available: boolean }[] } }>(`/api/stores/${effectiveStoreId}/light-slots?date=${date}`, { skipAuth: true })
@@ -275,6 +312,7 @@ export default function CreateBookingScreen() {
           confirm,
         }),
       });
+      await clearDraft();
       hapticSuccess();
       router.replace({ pathname: '/staff/bookings/[id]', params: { id: String(res.data.id) } } as never);
     } catch (err) {

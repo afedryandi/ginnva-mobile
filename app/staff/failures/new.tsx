@@ -47,7 +47,6 @@ export default function NewFailureScreen() {
   }, [spkId]);
 
   const takePhoto = async () => {
-    hapticLight();
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert('Kamera dibutuhkan', 'Izinkan kamera untuk memotret potongan yang gagal.');
@@ -57,11 +56,28 @@ export default function NewFailureScreen() {
     if (!result.canceled && result.assets[0]) setPhoto(result.assets[0]);
   };
 
+  const pickFromGallery = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+    if (!result.canceled && result.assets[0]) setPhoto(result.assets[0]);
+  };
+
+  // Foto wajib: boleh dari kamera atau galeri.
+  const choosePhoto = () => {
+    hapticLight();
+    Alert.alert('Foto potongan yang gagal', 'Pilih sumber foto', [
+      { text: 'Kamera', onPress: () => { void takePhoto(); } },
+      { text: 'Galeri', onPress: () => { void pickFromGallery(); } },
+      ...(photo ? [{ text: 'Hapus foto', style: 'destructive' as const, onPress: () => setPhoto(null) }] : []),
+      { text: 'Batal', style: 'cancel' as const },
+    ]);
+  };
+
   const submit = async () => {
     if (submitting) return;
     if (!part) return setError('Pilih bagian yang gagal dipasang.');
     if (!cause) return setError('Pilih penyebabnya.');
-    if (!photo) return setError('Foto potongan yang gagal wajib.');
+    if (!responsibleId) return setError('Pilih installer penanggung jawab.');
+    if (!photo) return setError('Tambahkan foto potongan yang gagal.');
 
     setSubmitting(true);
     setError(null);
@@ -76,7 +92,7 @@ export default function NewFailureScreen() {
       await appendImage(form, 'photo', shrunk);
       await staffApiFetch(`/api/staff/spks/${spkId}/failures`, { method: 'POST', body: form });
       hapticSuccess();
-      Alert.alert('Pengajuan terkirim', 'Menunggu verifikasi leader installer, lalu persetujuan store manager.');
+      Alert.alert('Pengajuan terkirim', 'Menunggu persetujuan store manager.');
       router.replace('/staff/failures' as never);
     } catch (err) {
       hapticError();
@@ -126,15 +142,15 @@ export default function NewFailureScreen() {
 
               <Text style={styles.label}>Foto potongan yang gagal</Text>
               {photo ? <Image source={{ uri: photo.uri }} style={styles.preview} /> : null}
-              <Pressable style={styles.photoBtn} onPress={takePhoto} accessibilityRole="button">
-                <Text style={styles.photoBtnText}>{photo ? 'Ganti foto' : 'Ambil foto'}</Text>
+              <Pressable style={styles.photoBtn} onPress={choosePhoto} accessibilityRole="button">
+                <Text style={styles.photoBtnText}>{photo ? 'Ganti foto' : 'Tambah foto'}</Text>
               </Pressable>
 
-              {options.can_choose_responsible && options.installers.length > 0 ? (
+              {options.installers.length > 0 ? (
                 <>
-                  <Text style={styles.label}>Penanggung jawab</Text>
+                  <Text style={styles.label}>Installer penanggung jawab</Text>
                   <Pressable style={styles.select} onPress={() => setPicker('responsible')} accessibilityRole="button">
-                    <Text style={[styles.selectText, !responsibleName && { color: colors.textMuted }]}>{responsibleName ?? 'Diri sendiri'}</Text>
+                    <Text style={[styles.selectText, !responsibleName && { color: colors.textMuted }]}>{responsibleName ?? 'Pilih installer'}</Text>
                     <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
                   </Pressable>
                 </>
@@ -154,9 +170,9 @@ export default function NewFailureScreen() {
 
       <PickerModal
         visible={picker !== null}
-        title={picker === 'responsible' ? 'Pilih penanggung jawab' : 'Pilih bagian'}
-        options={picker === 'responsible' ? ['Diri sendiri', ...(options?.installers.map((i) => i.name) ?? [])] : options?.parts.map((p) => p.part) ?? []}
-        selected={picker === 'responsible' ? responsibleName ?? 'Diri sendiri' : part}
+        title={picker === 'responsible' ? 'Pilih installer penanggung jawab' : 'Pilih bagian'}
+        options={picker === 'responsible' ? (options?.installers.map((i) => i.name) ?? []) : options?.parts.map((p) => p.part) ?? []}
+        selected={picker === 'responsible' ? responsibleName : part}
         onSelect={(value) => {
           if (picker === 'part') setPart(value);
           else setResponsibleId(options?.installers.find((i) => i.name === value)?.id ?? null);

@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { AppText as Text } from '@/components/ui/AppText';
 import { darkColors, fontSize } from '@/constants/theme';
 import { staffApiFetch } from '@/lib/staff-api';
+import { useStaffAuth } from '@/lib/staff-auth-context';
 import { useAppTheme } from '@/lib/theme-context';
 import { CollapsibleSection } from '@/components/staff/CollapsibleSection';
 
@@ -14,7 +15,7 @@ interface Failure {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  diajukan: 'Menunggu verifikasi',
+  diajukan: 'Menunggu persetujuan',
   diverifikasi: 'Menunggu persetujuan',
   disetujui: 'Disetujui',
   diambil: 'Bahan diambil',
@@ -29,6 +30,8 @@ export function SpkFailureCard({ spkId, bookingId }: { spkId: number; bookingId:
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
   const [items, setItems] = useState<Failure[] | null>(null);
+  // Hanya admin, store manager, dan akses penuh yang menginput (2026-12-22).
+  const canSubmit = !!useStaffAuth().staff?.can_submit_install_failure;
 
   useFocusEffect(
     useCallback(() => {
@@ -51,9 +54,11 @@ export function SpkFailureCard({ spkId, bookingId }: { spkId: number; bookingId:
         </View>
       ))}
 
-      <Pressable style={styles.btn} onPress={() => router.push({ pathname: '/staff/failures/new', params: { spkId: String(spkId) } } as never)} accessibilityRole="button">
-        <Text style={[styles.btnText, { color: accentText }]}>Ajukan gagal pasang</Text>
-      </Pressable>
+      {canSubmit ? (
+        <Pressable style={styles.btn} onPress={() => router.push({ pathname: '/staff/failures/new', params: { spkId: String(spkId) } } as never)} accessibilityRole="button">
+          <Text style={[styles.btnText, { color: accentText }]}>Ajukan gagal pasang</Text>
+        </Pressable>
+      ) : null}
     </CollapsibleSection>
   );
 }

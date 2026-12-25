@@ -21,7 +21,7 @@ interface InvoiceItem {
   quantity: string;
   unit: string;
   price: string;
-  discount_percent: string | null;
+  discount_percent: string | null; discount_type?: string | null; discount_amount?: string | null;
   total: string;
 }
 
@@ -213,6 +213,7 @@ export default function InvoiceDetailScreen() {
                     <Text style={styles.itemSub}>
                       {item.quantity} {item.unit} × {formatRupiah(item.price)}
                       {Number(item.discount_percent) > 0 ? ` (disk. ${item.discount_percent}%)` : ''}
+                      {item.discount_type === 'rp' && Number(item.discount_amount) > 0 ? ` (disk. Rp ${Number(item.discount_amount).toLocaleString('id-ID')})` : ''}
                     </Text>
                   </View>
                   <Text style={styles.itemTotal}>{formatRupiah(item.total)}</Text>

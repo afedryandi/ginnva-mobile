@@ -196,7 +196,9 @@ export default function StaffBookingChatScreen({ idOverride, onClose }: { idOver
   // SPK baru hanya boleh dibuat leader installer dan atasannya (sesi lama tanpa flag: tebak dari nama role).
   const canCreateSpk = staff?.can_create_spk
     ?? ['super_admin', 'direksi', 'store_manager', 'installer_leader', 'installer'].includes(staff?.role ?? '');
-  const canManageProgress = !isInstaller;
+  // Installer dan leader hanya melihat (2026-12-21): tidak ada tombol ubah, server menolaknya.
+  const readOnly = !!staff?.booking_spk_read_only;
+  const canManageProgress = !isInstaller && !readOnly;
   // Keputusan pengajuan pembatalan: Store Manager/akses penuh saja (server
   // menolak 403 selain itu). Sesi lama tanpa flag: tebak dari nama role.
   const canDecideCancellation = staff?.can_decide_booking_requests
@@ -655,7 +657,7 @@ export default function StaffBookingChatScreen({ idOverride, onClose }: { idOver
   const installerChat = isInstaller && !!installerBooking?.installers?.find((i) => i.id === staff?.id)?.can_chat;
   const installerOnly = isInstaller && !installerChat;
   // Menandai tahap dan melampirkan foto: staf pengelola, plus installer berizin chat.
-  const canMarkStage = canManageProgress || installerChat;
+  const canMarkStage = canManageProgress || (installerChat && !readOnly);
 
   const fetchInstallerBooking = useCallback(() => {
     setInstallerError(null);
@@ -1532,10 +1534,10 @@ export default function StaffBookingChatScreen({ idOverride, onClose }: { idOver
     bookingStatus === 'confirmed'
       ? { key: 'qc', icon: 'checkmark-done-outline', title: 'Quality Check', hint: 'Periksa hasil pekerjaan sebelum kendaraan diserahkan', onPress: () => setQcModalOpen(true) }
       : null,
-    bookingStatus === 'confirmed' && currentStage === 'qc'
+    bookingStatus === 'confirmed' && currentStage === 'qc' && !readOnly
       ? { key: 'handover', icon: 'key-outline', title: 'Serah Terima Unit', hint: 'Serahkan kendaraan ke pelanggan', onPress: () => setHandoverModalOpen(true) }
       : null,
-    bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller
+    bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller && !readOnly
       ? { key: 'complete', icon: 'checkmark-circle-outline', title: 'Selesaikan Booking', hint: 'Tandai booking ini selesai', onPress: () => setCompleteModalOpen(true) }
       : null,
     (bookingStatus === 'completed' || (bookingStatus === 'confirmed' && qcReady)) && (staff?.can_issue_exit_permit === true || staff?.can_verify_exit_permit === true)
@@ -1953,7 +1955,7 @@ export default function StaffBookingChatScreen({ idOverride, onClose }: { idOver
 
         </ScrollView>
         {/* Selesaikan booking: bilah tetap di bawah layar, muncul saat sudah di tahap Quality Check. */}
-        {bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller ? (
+        {bookingStatus === 'confirmed' && currentStage === 'qc' && !isInstaller && !readOnly ? (
           <View style={[styles.finishBar, { paddingBottom: (insets.bottom > 0 ? insets.bottom : spacing.sm) + spacing.sm }]}>
             <Pressable style={styles.finishBtn} onPress={() => setCompleteModalOpen(true)} accessibilityRole="button" accessibilityLabel="Selesaikan booking">
               <Text style={styles.finishBtnText}>Selesaikan booking</Text>

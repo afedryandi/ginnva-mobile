@@ -175,11 +175,12 @@ export default function StaffHomeScreen() {
   const hideNavOnScroll = useHideNavOnScroll();
   const { theme, colors } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
-  // Lebar tiap pintasan dihitung dari lebar layar (4 kolom penuh, bukan persen): persen ditambah jarak antarkolom melebihi 100% sehingga
-  // kolom keempat turun ke baris baru dan menyisakan ruang kosong di kanan.
+  // Lebar tiap pintasan dihitung dari lebar wadah grid yang sebenarnya (4 kolom penuh, bukan persen): persen ditambah jarak antarkolom
+  // melebihi 100% sehingga kolom keempat turun ke baris baru. Lebar layar tidak dipakai karena di tablet bingkai staf dibatasi 820 px.
   // Pintasan Stok Opname: satu tombol, pilihan jenis (Bahan Baku / PPF-WF) muncul setelah diketuk.
   const [opnameOpen, setOpnameOpen] = useState(false);
-  const shortcutWidth = Math.floor((screenWidth - SCREEN_PADDING * 2 - SHORTCUT_GAP * (SHORTCUT_COLUMNS - 1)) / SHORTCUT_COLUMNS);
+  const [gridWidth, setGridWidth] = useState<number | null>(null);
+  const shortcutWidth = Math.floor(((gridWidth ?? screenWidth - SCREEN_PADDING * 2) - SHORTCUT_GAP * (SHORTCUT_COLUMNS - 1)) / SHORTCUT_COLUMNS);
   const styles = useMemo(() => createStyles(colors, theme === 'dark'), [colors, theme]);
   const { staff } = useStaffAuth();
 
@@ -565,7 +566,7 @@ export default function StaffHomeScreen() {
         {menuItems.length > 0 ? (
           <FadeInUp index={3} style={styles.section}>
             <T style={styles.sectionTitle}>Pintasan</T>
-            <View style={styles.grid}>
+            <View style={styles.grid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
               {menuItems.map((item) => (
                 <PressableScale key={item.key} style={[styles.shortcut, { width: shortcutWidth }]} onPress={item.onPress} accessibilityRole="button" accessibilityLabel={item.title}>
                   <View style={styles.shortcutIcon}>

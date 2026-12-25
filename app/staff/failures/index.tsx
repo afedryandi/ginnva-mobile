@@ -26,14 +26,13 @@ interface Failure {
   requested_by: string | null;
   status: string;
   reject_reason: string | null;
-  can_verify: boolean;
   can_approve: boolean;
   can_cancel: boolean;
   can_withdraw: boolean;
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  diajukan: 'Menunggu verifikasi',
+  diajukan: 'Menunggu persetujuan',
   diverifikasi: 'Menunggu persetujuan',
   disetujui: 'Disetujui, siap diambil',
   diambil: 'Bahan sudah diambil',
@@ -41,7 +40,7 @@ const STATUS_LABEL: Record<string, string> = {
   dibatalkan: 'Dibatalkan',
 };
 
-// Daftar dan tindakan gagal pasang (Fase 2c, 2026-11-28): leader memverifikasi, store manager menyetujui atau menolak, pengaju membatalkan.
+// Daftar dan tindakan gagal pasang (Fase 2c, 2026-11-28): admin menginput, store manager menyetujui atau menolak, pengaju membatalkan.
 export default function FailuresScreen() {
   const { theme, colors } = useAppTheme();
   const isDark = theme === 'dark';
@@ -88,7 +87,7 @@ export default function FailuresScreen() {
     }, [tab, load])
   );
 
-  const act = async (item: Failure, action: 'verify' | 'approve' | 'reject' | 'cancel', body?: object) => {
+  const act = async (item: Failure, action: 'approve' | 'reject' | 'cancel', body?: object) => {
     setBusyId(item.id);
     try {
       await staffApiFetch(`/api/staff/failures/${item.id}/${action}`, { method: 'POST', body: JSON.stringify(body ?? {}) });
@@ -160,9 +159,6 @@ export default function FailuresScreen() {
                 </View>
               ) : (
                 <View style={styles.row}>
-                  {item.can_verify ? (
-                    <Pressable style={styles.btn} disabled={busyId === item.id} onPress={() => act(item, 'verify')} accessibilityRole="button"><Text style={styles.btnText}>Verifikasi</Text></Pressable>
-                  ) : null}
                   {item.can_approve ? (
                     <Pressable
                       style={styles.btn}
@@ -176,7 +172,7 @@ export default function FailuresScreen() {
                   {item.can_approve ? (
                     <Pressable style={styles.btnGhost} onPress={() => openChange(item)} accessibilityRole="button"><Text style={styles.btnGhostText}>Ganti penanggung jawab</Text></Pressable>
                   ) : null}
-                  {item.can_verify || item.can_approve ? (
+                  {item.can_approve ? (
                     <Pressable style={styles.btnGhost} onPress={() => setRejectingId(item.id)} accessibilityRole="button"><Text style={styles.btnGhostText}>Tolak</Text></Pressable>
                   ) : null}
                   {item.can_cancel ? (

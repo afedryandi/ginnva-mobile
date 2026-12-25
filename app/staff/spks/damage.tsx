@@ -10,6 +10,7 @@ import { SkeletonCards } from '@/components/ui/Skeleton';
 import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
+import { useStaffAuth } from '@/lib/staff-auth-context';
 import { hapticSuccess, hapticError } from '@/lib/haptics';
 import DamageDiagram, { DamageMark } from '@/components/spk/DamageDiagram';
 
@@ -29,6 +30,8 @@ interface SpkSummary {
 // jenis kerusakan dengan namanya langsung terbaca, ringkasan titik, dan tombol simpan yang selalu terlihat.
 export default function SpkDamageScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Installer dan leader hanya melihat (2026-12-21).
+  const readOnly = !!useStaffAuth().staff?.booking_spk_read_only;
   const { theme, colors } = useAppTheme();
   const isDark = theme === 'dark';
   const insets = useSafeAreaInsets();
@@ -107,11 +110,15 @@ export default function SpkDamageScreen() {
         <>
           <ScrollView contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
             <View style={styles.card}>
-              <DamageDiagram marks={marks} onChange={setMarks} colors={colors} readOnly={locked} />
+              <DamageDiagram marks={marks} onChange={setMarks} colors={colors} readOnly={locked || readOnly} />
             </View>
           </ScrollView>
 
-          {locked ? (
+          {readOnly ? (
+            <View style={styles.footer}>
+              <Text style={styles.lockedNote}>Installer dan leader installer hanya bisa melihat kondisi kendaraan. Penandaan dilakukan oleh store manager.</Text>
+            </View>
+          ) : locked ? (
             <View style={styles.footer}>
               <Text style={styles.lockedNote}>Kondisi kendaraan sudah disimpan dan tidak bisa diubah lagi. Perubahan hanya bisa lewat admin panel oleh akun akses penuh.</Text>
             </View>

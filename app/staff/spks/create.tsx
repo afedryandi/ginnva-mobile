@@ -9,6 +9,8 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { darkColors, fontSize, spacing, radius } from '@/constants/theme';
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
+import { useStaffAuth } from '@/lib/staff-auth-context';
+import { useFormDraft } from '@/lib/form-draft';
 import { hapticSuccess, hapticError, hapticLight } from '@/lib/haptics';
 
 interface ConfirmedBooking {
@@ -25,11 +27,24 @@ interface ChecklistTemplate {
 }
 
 interface ChecklistRow {
+  custom?: boolean;
   label: string;
   is_checked: boolean;
 }
 
 type Checklist = Record<'pekerjaan' | 'extra_service' | 'perlengkapan', ChecklistRow[]>;
+
+// Menambah perlengkapan ketikan sendiri. Nama yang sudah ada (tanpa melihat huruf besar) tidak digandakan, cukup dicentang.
+function withCustomItem(rows: ChecklistRow[], text: string): ChecklistRow[] {
+  const label = text.trim();
+  if (!label) return rows;
+
+  const same = (row: ChecklistRow) => row.label.toLowerCase() === label.toLowerCase();
+
+  return rows.some(same)
+    ? rows.map((row) => (same(row) ? { ...row, is_checked: true } : row))
+    : [...rows, { label, is_checked: true, custom: true }];
+}
 
 const CATEGORY_LABELS: Record<keyof Checklist, string> = {
   pekerjaan: 'Uraian pekerjaan',
@@ -71,9 +86,7 @@ function Field({ label, styles, focusColor, locked, ...input }: { label: string;
 }
 
 // SPK diisi langsung dari HP saat inspeksi kendaraan di lapangan
-// (diminta user 2026-09-16) -- checklist di mobile SENGAJA cuma bisa
-// dicentang/tidak (tidak bisa tambah/hapus item custom seperti di
-// Filament), supaya form tetap ringkas dipakai satu tangan di lapangan.
+// (diminta user 2026-09-16). Checklist dicentang/tidak; khusus Perlengkapan kendaraan bisa ditambah item ketikan sendiri (2026-12-23).
 // Tampilan dirancang ulang 2026-11-13: kartu putih di atas latar abu-putih, kolom isian berlabel, checklist yang bisa diketuk per baris,
 // dan tombol simpan yang selalu terlihat di bawah.
 export default function CreateSpkScreen() {
@@ -105,8 +118,36 @@ export default function CreateSpkScreen() {
   const [notes, setNotes] = useState('');
   const [checklist, setChecklist] = useState<Checklist>({ pekerjaan: [], extra_service: [], perlengkapan: [] });
 
+  const [newItem, setNewItem] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Draf baru aktif setelah checklist dan data booking selesai dimuat, supaya isian draf tidak tertimpa.
+  const [formLoaded, setFormLoaded] = useState(false);
+  const { staff } = useStaffAuth();
+  const clearDraft = useFormDraft({
+    ownerId: staff?.id,
+    formKey: `spk-${bookingIdParam ?? 'baru'}`,
+    enabled: formLoaded,
+    values: { vehiclePlate, vehicleVin, vehicleBrand, vehicleModel, vehicleVariant, vehicleYear, vehicleType, vehicleKm, fuelLevel, batteryNote, notes, checklist, newItem },
+    summary: [selectedBooking?.customer_name, vehiclePlate.trim()].filter(Boolean).join(' · '),
+    onResume: (d) => {
+      setVehiclePlate(d.vehiclePlate);
+      setVehicleVin(d.vehicleVin);
+      setVehicleBrand(d.vehicleBrand);
+      setVehicleModel(d.vehicleModel);
+      setVehicleVariant(d.vehicleVariant);
+      setVehicleYear(d.vehicleYear);
+      setVehicleType(d.vehicleType);
+      setVehicleKm(d.vehicleKm);
+      setFuelLevel(d.fuelLevel);
+      setBatteryNote(d.batteryNote);
+      setNotes(d.notes);
+      setChecklist(d.checklist);
+      setNewItem(d.newItem);
+    },
+  });
 
   useEffect(() => {
     if (!bookingIdParam) return;
@@ -143,11 +184,15 @@ export default function CreateSpkScreen() {
       .then(([tpl, pre]) => {
         const template = tpl.data;
         const workItems = pre?.data.work_items ?? [];
-        setChecklist({
+        setChecklist((prev) => ({
           pekerjaan: template.pekerjaan.map((label) => ({ label, is_checked: workItems.includes(label) })),
           extra_service: template.extra_service.map((label) => ({ label, is_checked: false })),
-          perlengkapan: template.perlengkapan.map((label) => ({ label, is_checked: false })),
-        });
+          // Item ketikan sendiri yang sudah ditambahkan sebelum daftar bawaan selesai dimuat tidak boleh hilang.
+          perlengkapan: prev.perlengkapan.reduce(
+            (rows, row) => withCustomItem(rows, row.label),
+            template.perlengkapan.map((label): ChecklistRow => ({ label, is_checked: false })),
+          ),
+        }));
 
         if (pre) {
           const f = pre.data.fields;
@@ -161,6 +206,7 @@ export default function CreateSpkScreen() {
           setVehicleYear((v) => v || String(f.vehicle_year ?? ''));
           setNotes((v) => v || String(f.notes ?? ''));
         }
+        setFormLoaded(true);
       })
       .catch(() => hapticError());
   };
@@ -173,6 +219,18 @@ export default function CreateSpkScreen() {
     }));
   };
 
+  const addItem = () => {
+    if (!newItem.trim()) return;
+    hapticLight();
+    setChecklist((prev) => ({ ...prev, perlengkapan: withCustomItem(prev.perlengkapan, newItem) }));
+    setNewItem('');
+  };
+
+  const removeItem = (label: string) => {
+    hapticLight();
+    setChecklist((prev) => ({ ...prev, perlengkapan: prev.perlengkapan.filter((row) => row.label !== label) }));
+  };
+
   const handleSubmit = async () => {
     if (!selectedBooking || submitting) return;
 
@@ -180,7 +238,8 @@ export default function CreateSpkScreen() {
     setError(null);
 
     const checklistItems = (['pekerjaan', 'extra_service', 'perlengkapan'] as const).flatMap((category) =>
-      checklist[category].map((row) => ({ category, label: row.label, is_checked: row.is_checked }))
+      // Teks yang sudah diketik tapi belum ditekan Tambah tetap ikut tersimpan.
+      (category === 'perlengkapan' ? withCustomItem(checklist[category], newItem) : checklist[category]).map((row) => ({ category, label: row.label, is_checked: row.is_checked }))
     );
 
     try {
@@ -205,6 +264,7 @@ export default function CreateSpkScreen() {
           checklist_items: checklistItems,
         }),
       });
+      await clearDraft();
       hapticSuccess();
       // SPK sudah tersimpan: buka detailnya, lalu langsung lanjut ke inspeksi Kondisi Kendaraan. Kalau inspeksi ditunda (kembali atau aplikasi
       // ditutup), SPK tetap ada dan kartu Kondisi Kendaraan di detailnya bisa dilanjutkan kapan saja.
@@ -354,9 +414,32 @@ export default function CreateSpkScreen() {
                           {row.is_checked ? <Ionicons name="checkmark" size={16} color="#ffffff" /> : null}
                         </View>
                         <Text style={[styles.checkLabel, row.is_checked && styles.checkLabelOn]}>{row.label}</Text>
+                        {row.custom ? (
+                          <Pressable onPress={() => removeItem(row.label)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Hapus ${row.label}`}>
+                            <Ionicons name="close-circle-outline" size={22} color={colors.textMuted} />
+                          </Pressable>
+                        ) : null}
                       </Pressable>
                     ))}
                   </View>
+
+                  {category === 'perlengkapan' ? (
+                    <View style={styles.addRow}>
+                      <AppTextInput
+                        style={[styles.input, styles.flex1]}
+                        placeholder="Perlengkapan lain"
+                        placeholderTextColor={colors.textMuted}
+                        value={newItem}
+                        onChangeText={setNewItem}
+                        onSubmitEditing={addItem}
+                        maxLength={255}
+                        returnKeyType="done"
+                      />
+                      <PressableScale style={styles.addButton} onPress={addItem} accessibilityRole="button" accessibilityLabel="Tambah perlengkapan">
+                        <Ionicons name="add" size={24} color="#ffffff" />
+                      </PressableScale>
+                    </View>
+                  ) : null}
                 </View>
               );
             })}
@@ -463,6 +546,8 @@ function createStyles(colors: typeof darkColors, isDark: boolean, insetsBottom: 
     optionTextActive: { color: '#ffffff' },
 
     checklist: { marginHorizontal: -4 },
+    addRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    addButton: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 4 },
     checkRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line },
     checkBox: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: isDark ? '#4b4b57' : '#cfcfd8' },

@@ -21,8 +21,12 @@ interface StaffUser {
   has_booking_access: boolean;
   // Opsional: sesi lama (sebelum flag ada) belum memilikinya.
   has_spk_access?: boolean;
-  // Membuat SPK baru hanya leader installer dan atasannya. Opsional: sesi lama belum memilikinya.
+  // Installer dan leader installer hanya melihat booking dan SPK (2026-12-21); semua tombol ubah disembunyikan. Opsional: sesi lama belum memilikinya.
+  booking_spk_read_only?: boolean;
+  // Membuat SPK baru hanya store manager, admin Tab kantor, akses penuh, atau akun yang diberi akses. Opsional: sesi lama belum memilikinya.
   can_create_spk?: boolean;
+  // Menginput pengajuan gagal pasang: admin, store manager, akses penuh (2026-12-22). Opsional: sesi lama belum memilikinya.
+  can_submit_install_failure?: boolean;
   // Tombol Buat Booking (walk-in atau WhatsApp): staf toko dengan menu Booking; installer dan partner tidak. Opsional: sesi lama belum memilikinya.
   can_create_booking?: boolean;
   // Boleh memilih kategori Giveaway atau Maintenance di Buat Booking (store manager, SPV finance, admin, akses penuh). Opsional: sesi lama belum memilikinya.

@@ -15,6 +15,7 @@ import { darkColors, fontSize, spacing, radius, shadow } from '@/constants/theme
 import { staffApiFetch, ApiError } from '@/lib/staff-api';
 import { useAppTheme } from '@/lib/theme-context';
 import { useStaffAuth } from '@/lib/staff-auth-context';
+import { useFormDraft } from '@/lib/form-draft';
 import { hapticSuccess, hapticError, hapticLight } from '@/lib/haptics';
 
 const SHOW_BOOKING_LINK = false;
@@ -177,6 +178,29 @@ export default function CreateMemoScreen() {
     if (spk && text.trim() !== spk.spk_number) setSpk(null);
   };
 
+  const clearDraft = useFormDraft({
+    ownerId: staff?.id,
+    formKey: params.spkId ? `memo-spk-${params.spkId}` : 'memo',
+    values: { storeId, vehicleBrand, vehicleModel, vehicleVariant, vehicleYear, vehiclePlate, spkNumber, spk, spkHasBooking, notes, takenBy, lines },
+    summary: [spkNumber.trim(), vehiclePlate.trim()].filter(Boolean).join(' · '),
+    onResume: (d) => {
+      // Ganti toko membatalkan SPK; toko dari draf memang pasangan SPK-nya.
+      prefilledStore.current = d.storeId;
+      setStoreId(d.storeId);
+      setSpk(d.spk);
+      setSpkHasBooking(d.spkHasBooking);
+      setSpkNumber(d.spkNumber);
+      setVehicleBrand(d.vehicleBrand);
+      setVehicleModel(d.vehicleModel);
+      setVehicleVariant(d.vehicleVariant);
+      setVehicleYear(d.vehicleYear);
+      setVehiclePlate(d.vehiclePlate);
+      setNotes(d.notes);
+      setTakenBy(d.takenBy);
+      setLines(d.lines);
+    },
+  });
+
   const handleSubmit = async () => {
     if (submitting) return;
     if (isFullAccess && !storeId) {
@@ -218,6 +242,7 @@ export default function CreateMemoScreen() {
           ...(isAdminRequester ? { taken_by_user_id: takenBy?.id ?? null, lines: toPayload(lines) } : {}),
         }),
       });
+      await clearDraft();
       hapticSuccess();
       // Memo pengajuan dibuka di layar pengajuan; memo langsung (akses penuh) tetap lanjut menambah barang.
       if ((res.data as { flow?: string }).flow === 'request') {

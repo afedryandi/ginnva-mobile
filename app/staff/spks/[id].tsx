@@ -142,6 +142,8 @@ export default function SpkDetailScreen({ idOverride, onClose }: { idOverride?: 
   const styles = useMemo(() => createStyles(colors, isDark, insets.bottom), [colors, isDark, insets.bottom]);
   const accentText = isDark ? '#ff6b8f' : '#cc1042';
   const { staff } = useStaffAuth();
+  // Installer dan leader hanya melihat SPK (2026-12-21): tidak ada tombol simpan atau tautkan, server menolaknya.
+  const readOnly = !!staff?.booking_spk_read_only;
   // Boleh membuat memo: akun dengan menu Memo di Hak Akses, atau installer/leader yang boleh mengajukan memo. Server tetap memeriksa.
   const canCreateMemo = !!staff?.has_material_memo_access || !!staff?.can_request_memo;
 
@@ -451,9 +453,11 @@ export default function SpkDetailScreen({ idOverride, onClose }: { idOverride?: 
               {spk.installers && spk.installers.length > 0 ? (
                 <Text style={styles.fieldLabel}>Installer: {spk.installers.map((i) => i.name).join(', ')}</Text>
               ) : null}
-              <PressableScale style={styles.linkBtn} onPress={toggleLinkList} disabled={saving} accessibilityRole="button">
-                <Text style={styles.linkBtnText}>{linkOpen ? 'Tutup daftar booking' : 'Tautkan ke booking'}</Text>
-              </PressableScale>
+              {readOnly ? null : (
+                <PressableScale style={styles.linkBtn} onPress={toggleLinkList} disabled={saving} accessibilityRole="button">
+                  <Text style={styles.linkBtnText}>{linkOpen ? 'Tutup daftar booking' : 'Tautkan ke booking'}</Text>
+                </PressableScale>
+              )}
               {linkOpen ? (
                 linkLoading ? (
                   <ActivityIndicator color={colors.accent} />
@@ -586,9 +590,9 @@ export default function SpkDetailScreen({ idOverride, onClose }: { idOverride?: 
           <CollapsibleSection icon="car-sport-outline" title="Data kendaraan" needsAttention={!(vehiclePlate.trim() || spk.vehicle_plate)} meta={vehiclePlate.trim() || spk.vehicle_plate || null}>
 
             <Field label="No. Polisi" styles={styles} focusColor={colors.accent} placeholder="B 1234 ABC" placeholderTextColor={colors.textMuted} value={vehiclePlate} locked autoCapitalize="characters" />
-            <Field label="No. Rangka" styles={styles} focusColor={colors.accent} placeholder="Nomor rangka (VIN)" placeholderTextColor={colors.textMuted} value={vehicleVin} onChangeText={setVehicleVin} autoCapitalize="characters" />
+            <Field label="No. Rangka" styles={styles} focusColor={colors.accent} placeholder="Nomor rangka (VIN)" placeholderTextColor={colors.textMuted} value={vehicleVin} onChangeText={setVehicleVin} locked={readOnly} autoCapitalize="characters" />
             {/* Satu-satunya kolom lembar penerimaan yang boleh dikoreksi di sini; kolom lain terkunci. */}
-            {vehicleVin.trim() !== (spk.vehicle_vin ?? '') ? (
+            {!readOnly && vehicleVin.trim() !== (spk.vehicle_vin ?? '') ? (
               <PressableScale style={styles.linkBtn} onPress={handleSaveVin} disabled={saving} accessibilityRole="button" accessibilityLabel="Simpan No. Rangka">
                 <Text style={styles.linkBtnText}>Simpan No. Rangka</Text>
               </PressableScale>

@@ -16,6 +16,7 @@ import { clearCountDraft, clearServerDraft, fetchServerDraft, loadCountDraft, me
 type Kind = 'materials' | 'consumables' | 'rolls';
 
 interface CatalogRow {
+  is_non_stock?: boolean;
   id: number;
   name: string;
   code: string | null;
@@ -193,7 +194,7 @@ export default function StockCountScreen() {
     if (isRolls || !addId || handledAddId.current === addId) return;
     handledAddId.current = addId;
     staffApiFetch<{ data: CatalogRow }>(`/api/staff/${kind}/${addId}`)
-      .then((res) => addRow(res.data))
+      .then((res) => (res.data.is_non_stock ? Alert.alert('Non Stok', 'Bahan ini tidak dihitung stoknya.') : addRow(res.data)))
       .catch((err) => Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Bahan hasil scan gagal dimuat.'));
   }, [params.addId, kind, addRow]);
 
@@ -226,7 +227,8 @@ export default function StockCountScreen() {
       setSearching(true);
       staffApiFetch<{ data: CatalogRow[] }>(`/api/staff/${kind}?search=${encodeURIComponent(search.trim())}`)
         .then((res) => {
-          if (requestId === latest.current) setResults(res.data);
+          // Bahan Non Stok tidak ikut dihitung.
+          if (requestId === latest.current) setResults(res.data.filter((r) => !r.is_non_stock));
         })
         .catch(() => {
           if (requestId === latest.current) setResults([]);

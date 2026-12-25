@@ -28,7 +28,7 @@ import { useAppTheme } from '@/lib/theme-context';
 import { useStaffAuth } from '@/lib/staff-auth-context';
 import { useKeyboardLift } from '@/lib/use-keyboard-lift';
 import BookingPicker, { BookingOption } from '@/components/staff/BookingPicker';
-import MemoLinesEditor, { MemoLine, toPayload } from '@/components/staff/MemoLinesEditor';
+import MemoLinesEditor, { bottleAmountText, MemoLine, toPayload } from '@/components/staff/MemoLinesEditor';
 
 // Tautan memo ke booking disembunyikan dulu (2026-11-17); ubah ke true untuk menampilkannya lagi. Tautan yang sudah ada tidak diubah.
 const SHOW_BOOKING_LINK = false;
@@ -43,6 +43,8 @@ interface MemoItem {
   unit: string | null;
   qty_taken: string | null;
   qty_returned: string | null;
+  // Barang Non Stok: hanya dicatat jumlahnya, tidak ada pengembalian.
+  is_non_stock?: boolean;
   qty_used: string | null;
   meters_used: string | null;
   condition_notes: string | null;
@@ -81,6 +83,7 @@ interface MemoDetail {
 }
 
 interface SearchResult {
+  nonStock?: boolean;
   id: number;
   name: string;
   unit?: string;
@@ -89,6 +92,8 @@ interface SearchResult {
   lowStock?: boolean;
   // Bahan baku dengan Kelipatan Pengambilan: jumlah diatur dengan tombol + dan -. Opsional: server lama belum mengirimnya.
   withdrawalMultiple?: number;
+  packageLabel?: string | null;
+  diluted?: number | null;
   stock?: number;
 }
 
@@ -348,10 +353,13 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
                 name: raw.name,
                 unit: raw.unit,
                 subtitle: [raw.code, raw.category].filter(Boolean).join(' · '),
-                stockInfo: `Stok: ${currentStock.toLocaleString('id-ID')} ${raw.unit ?? ''}`.trim(),
-                lowStock: reorderPoint !== null && currentStock <= reorderPoint,
+                stockInfo: raw.is_non_stock ? 'Non Stok' : `Stok: ${currentStock.toLocaleString('id-ID')} ${raw.unit ?? ''}`.trim(),
+                lowStock: !raw.is_non_stock && reorderPoint !== null && currentStock <= reorderPoint,
                 withdrawalMultiple: addType === 'raw_material' && parseFloat(raw.withdrawal_multiple ?? '') > 0 ? parseFloat(raw.withdrawal_multiple) : undefined,
-                stock: currentStock,
+                diluted: Number(raw.diluted_volume) || null,
+                packageLabel: raw.package_label ?? null,
+                stock: raw.is_non_stock ? undefined : currentStock,
+                nonStock: raw.is_non_stock === true,
               };
             });
           setSearchResults(mapped);
@@ -406,11 +414,16 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
       setAddError('Isi jumlah yang valid.');
       return;
     }
+    // Pengambilan tidak boleh melebihi stok (server menolak juga).
+    if (selected.stock !== undefined && qty > selected.stock + 1e-9) {
+      setAddError(`Melebihi stok sekarang (${selected.stock.toLocaleString('id-ID')} ${selected.unit ?? ''}).`.replace(' )', ')'));
+      return;
+    }
 
     const unitLabel = addType === 'inventory_item' ? 'meter' : selected.unit ?? '';
     Alert.alert(
       'Konfirmasi Pengambilan',
-      `Catat ${qty.toLocaleString('id-ID')} ${unitLabel} "${selected.name}" diambil? Stok akan langsung berkurang.`,
+      `Catat ${qty.toLocaleString('id-ID')} ${unitLabel} "${selected.name}" diambil?${selected.nonStock ? '' : ' Stok akan langsung berkurang.'}`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Catat', onPress: submitAddItem },
@@ -481,10 +494,15 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
       setAddError(`Isi jumlah untuk "${missing.name}".`);
       return;
     }
+    const over = selectedMulti.find((item) => item.stock !== undefined && parseFloat(multiQty[item.id]) > item.stock + 1e-9);
+    if (over) {
+      setAddError(`"${over.name}" melebihi stok sekarang (${over.stock!.toLocaleString('id-ID')} ${over.unit ?? ''}).`);
+      return;
+    }
 
     Alert.alert(
       'Konfirmasi Pengambilan',
-      `Tambahkan ${selectedMulti.length} barang ke memo ini? Stok masing-masing akan langsung berkurang sesuai jumlah yang diisi.`,
+      `Tambahkan ${selectedMulti.length} barang ke memo ini?${selectedMulti.every((m) => m.nonStock) ? '' : ' Stok akan langsung berkurang sesuai jumlah yang diisi (kecuali Non Stok).'}`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Tambahkan', onPress: submitAddMultiItems },
@@ -677,7 +695,9 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
 
     Alert.alert(
       'Hapus Barang Ini?',
-      `"${item.item_name}" akan dihapus dari memo, dan ${stillOut} yang masih tercatat keluar akan dikembalikan ke stok.`,
+      item.is_non_stock
+        ? `"${item.item_name}" akan dihapus dari memo.`
+        : `"${item.item_name}" akan dihapus dari memo, dan ${stillOut} yang masih tercatat keluar akan dikembalikan ke stok.`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Hapus', style: 'destructive', onPress: () => submitDelete(item) },
@@ -756,7 +776,7 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
     if (!memo || deletingMemo) return;
     Alert.alert(
       'Hapus Memo Ini?',
-      `Semua ${memo.items.length} barang dikembalikan ke stok, lalu memo dihapus permanen. Tidak bisa dibatalkan.`,
+      `Barang yang memotong stok dikembalikan ke stok, lalu memo (${memo.items.length} barang) dihapus permanen. Tidak bisa dibatalkan.`,
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Hapus Memo', style: 'destructive', onPress: submitDeleteMemo },
@@ -791,7 +811,7 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
     );
   };
 
-  const unreturnedCount = memo ? memo.items.filter((it) => it.item_type !== 'inventory_item' && it.qty_returned === null).length : 0;
+  const unreturnedCount = memo ? memo.items.filter((it) => it.item_type !== 'inventory_item' && !it.is_non_stock && it.qty_returned === null).length : 0;
 
   // ---- Memo pengajuan: setujui, tolak, selesai diserahkan, minta tambahan / ajukan ulang
   const actRequest = async (path: string, body?: object): Promise<boolean> => {
@@ -869,7 +889,7 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
       const key = it.item_type + '|' + it.item_name + '|' + (it.unit ?? '');
       map.set(key, [...(map.get(key) ?? []), it]);
     }
-    const pending = (g: MemoItem[]) => g.some((it) => it.item_type !== 'inventory_item' && it.qty_returned === null);
+    const pending = (g: MemoItem[]) => g.some((it) => it.item_type !== 'inventory_item' && !it.is_non_stock && it.qty_returned === null);
     return Array.from(map.entries())
       .map(([key, entries]) => ({ key, entries }))
       .sort((a, b) => Number(pending(b.entries)) - Number(pending(a.entries)));
@@ -915,7 +935,9 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
                 <View style={styles.qtyDivider} />
                 <View style={styles.qtyCell}>
                   <Text style={styles.qtyLabel}>Kembali</Text>
-                  {someReturned ? (
+                  {first.is_non_stock ? (
+                    <Text style={styles.qtyMissing}>Non Stok</Text>
+                  ) : someReturned ? (
                     <Text style={styles.qtyValue}>{fmt(sum((it) => it.qty_returned))} <Text style={styles.qtyUnit}>{first.unit}</Text></Text>
                   ) : (
                     <Text style={styles.qtyMissing}>Belum</Text>
@@ -958,7 +980,7 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
     : canModify;
 
   const renderEntry = (item: MemoItem, index: number, nested: boolean, ordinal: number) => {
-    const needsReturn = item.item_type !== 'inventory_item' && item.qty_returned === null;
+    const needsReturn = item.item_type !== 'inventory_item' && !item.is_non_stock && item.qty_returned === null;
     const tColor = typeColor(item.item_type);
     const body = (
         <View style={nested ? styles.entryNested : styles.itemRow}>
@@ -1010,7 +1032,9 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
               <View style={styles.qtyDivider} />
               <View style={styles.qtyCell}>
                 <Text style={styles.qtyLabel}>Kembali</Text>
-                {item.qty_returned === null ? (
+                {item.is_non_stock ? (
+                  <Text style={styles.qtyMissing}>Non Stok</Text>
+                ) : item.qty_returned === null ? (
                   <Text style={styles.qtyMissing}>Belum</Text>
                 ) : (
                   <Text style={styles.qtyValue}>{item.qty_returned} <Text style={styles.qtyUnit}>{item.unit}</Text></Text>
@@ -1324,11 +1348,12 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
                 <MemoLinesEditor lines={reqLines} onChange={setReqLines} colors={colors} isDark={isDark} />
               </ScrollView>
             ) : null}
-            <View style={styles.reqFooterRow}>
-              <PressableScale style={[styles.reqBtn, styles.reqBtnGhost]} onPress={() => setReqPrompt(null)}><Text style={styles.reqBtnText}>Batal</Text></PressableScale>
-              <PressableScale style={[styles.reqBtn, styles.reqBtnPrimary, requestBusy && styles.reqBtnOff]} disabled={requestBusy} onPress={confirmReqPrompt}>
+            {/* Atas-bawah selebar penuh: label konfirmasi bisa panjang ("Batalkan Pengajuan") dan terpotong kalau dibagi dua. */}
+            <View style={styles.reqModalActions}>
+              <PressableScale style={[styles.reqBtn, styles.reqBtnStacked, styles.reqBtnPrimary, requestBusy && styles.reqBtnOff]} disabled={requestBusy} onPress={confirmReqPrompt}>
                 {requestBusy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.reqBtnTextOn}>{reqPrompt?.confirm}</Text>}
               </PressableScale>
+              <PressableScale style={[styles.reqBtn, styles.reqBtnStacked, styles.reqBtnGhost]} onPress={() => setReqPrompt(null)}><Text style={styles.reqBtnText}>Kembali</Text></PressableScale>
             </View>
           </View>
         </View>
@@ -1438,6 +1463,10 @@ export default function MemoDetailScreen({ mode = 'direct', idOverride, onClose 
                               <Ionicons name="add" size={24} color={colors.textPrimary} />
                             </Pressable>
                           </View>
+                          <Text style={[styles.qtyFieldUnit, { textAlign: 'center' }]}>
+                            {(parseFloat(multiQty[item.id] ?? '') || 0) > 0 ? `${Math.round(((parseFloat(multiQty[item.id]) || 0) / item.withdrawalMultiple) * 100) / 100} ${item.packageLabel || 'botol'} · ` : `1 ${item.packageLabel || 'botol'} = `}
+                            {bottleAmountText((parseFloat(multiQty[item.id] ?? '') || item.withdrawalMultiple) / item.withdrawalMultiple, item.withdrawalMultiple, item.diluted, item.unit)}
+                          </Text>
                         </>
                       ) : (
                         <View style={styles.qtyField}>
@@ -1812,6 +1841,8 @@ function createStyles(colors: typeof darkColors, insetsBottom: number, isDark: b
     reqBtnGhost: { backgroundColor: colors.surfaceElevated },
     reqBtnPrimary: { backgroundColor: colors.accent },
     reqBtnOff: { opacity: 0.45 },
+    reqModalActions: { gap: 10 },
+    reqBtnStacked: { flex: 0, alignSelf: 'stretch', paddingHorizontal: 16 },
     reqBtnText: { fontSize: fontSize.sm, fontWeight: '800', color: colors.textPrimary },
     reqBtnTextOn: { fontSize: fontSize.sm, fontWeight: '800', color: '#ffffff' },
     reqBackdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' },

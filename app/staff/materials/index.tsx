@@ -20,6 +20,7 @@ interface MaterialListItem {
   category: string | null;
   unit: string;
   current_stock: string;
+  is_non_stock?: boolean;
   reorder_point: string | null;
   nearest_expiry_date: string | null;
   is_expired: boolean;
@@ -108,7 +109,7 @@ export default function MaterialsSearchScreen() {
   }, [fetchMaterials, search, filter]);
 
   const isLowStock = (m: MaterialListItem) =>
-    m.is_low_stock ?? (m.reorder_point !== null && parseFloat(m.current_stock) <= parseFloat(m.reorder_point));
+    !m.is_non_stock && (m.is_low_stock ?? (m.reorder_point !== null && parseFloat(m.current_stock) <= parseFloat(m.reorder_point)));
 
   const shortcuts: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[] = [
     { key: 'card', label: 'Rekap Stok', icon: 'stats-chart-outline', onPress: () => router.push('/staff/stock/card' as never) },
@@ -269,7 +270,7 @@ export default function MaterialsSearchScreen() {
                   </View>
                   <View style={styles.stockCol}>
                     <Text style={[styles.stockValue, { color: low ? colors.danger : colors.textPrimary }]}>
-                      {parseFloat(item.current_stock).toLocaleString('id-ID')}
+                      {item.is_non_stock ? 'Non Stok' : parseFloat(item.current_stock).toLocaleString('id-ID')}
                     </Text>
                     <Text style={styles.stockUnit}>{item.unit}</Text>
                   </View>

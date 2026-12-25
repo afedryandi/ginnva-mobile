@@ -103,7 +103,7 @@ function routeFor(item: { route: string | null; title: string }): string | null 
 }
 
 // Kotak masuk notifikasi staf (Notifikasi Fase 2). Membaca tabel notifikasi yang sama dengan lonceng panel; push hanyalah pengingat,
-// pesan yang terlewat tetap ada di sini. Menekan baris menandainya dibaca dan membuka layar tujuan bila rutenya diizinkan.
+// pesan yang terlewat tetap ada di sini. Menekan baris menandainya dibaca dan membuka layar tujuan kalau rutenya diizinkan; tanpa tujuan, baris membuka isi lengkapnya di tempat.
 // Tampilan dirancang ulang 2026-11-13: satu kartu per hari berisi baris-baris bergaris tipis, bukan satu kartu per notifikasi.
 export default function StaffInboxScreen() {
   const { theme, colors } = useAppTheme();
@@ -119,6 +119,8 @@ export default function StaffInboxScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [onlyUnread, setOnlyUnread] = useState(false);
+  // Baris tanpa layar tujuan yang sedang dibuka penuh.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async (targetPage: number, append: boolean) => {
     try {
@@ -162,6 +164,8 @@ export default function StaffInboxScreen() {
     const target = routeFor(item);
     if (target) {
       router.push({ pathname: target as never, params: item.route ? (item.params ?? undefined) : undefined });
+    } else {
+      setExpanded((current) => ({ ...current, [item.id]: !current[item.id] }));
     }
   }, []);
 
@@ -263,6 +267,7 @@ export default function StaffInboxScreen() {
                     const tint = item.color === 'info' || !['success', 'warning', 'danger'].includes(item.color) ? colors.textSecondary : toneColor(item.color);
                     const unreadItem = !item.read_at;
                     const tappable = !!routeFor(item);
+                    const isOpen = !!expanded[item.id];
 
                     return (
                       <React.Fragment key={item.id}>
@@ -271,6 +276,7 @@ export default function StaffInboxScreen() {
                           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
                           onPress={() => open(item)}
                           accessibilityRole="button"
+                          accessibilityState={tappable ? undefined : { expanded: isOpen }}
                           accessibilityLabel={`${item.title}${unreadItem ? ', belum dibaca' : ''}`}
                         >
                           {unreadItem ? <View style={styles.dot} /> : null}
@@ -279,12 +285,12 @@ export default function StaffInboxScreen() {
                           </View>
                           <View style={styles.rowBody}>
                             <View style={styles.rowHead}>
-                              <Text style={[styles.rowTitle, unreadItem && styles.rowTitleUnread]} numberOfLines={2}>{item.title}</Text>
+                              <Text style={[styles.rowTitle, unreadItem && styles.rowTitleUnread]} numberOfLines={isOpen ? undefined : 2}>{item.title}</Text>
                               <Text style={styles.rowTime}>{timeAgo(item.created_at)}</Text>
                             </View>
-                            <Text style={styles.rowText} numberOfLines={3}>{item.body}</Text>
+                            <Text style={styles.rowText} numberOfLines={isOpen ? undefined : 3}>{item.body}</Text>
                           </View>
-                          {tappable ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={styles.rowChevron} /> : null}
+                          <Ionicons name={tappable ? 'chevron-forward' : isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} style={styles.rowChevron} />
                         </Pressable>
                       </React.Fragment>
                     );

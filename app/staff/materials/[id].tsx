@@ -44,6 +44,7 @@ interface MaterialData {
   purchase_unit: string | null;
   purchase_conversion_factor: string | null;
   current_stock: string;
+  is_non_stock?: boolean;
   reorder_point: string | null;
   // Kelipatan pengambilan (mis. 250 ml): bila diisi, bahan keluar dicatat dengan tombol + dan -. Opsional: server lama belum mengirimnya.
   withdrawal_multiple?: string | null;
@@ -154,7 +155,8 @@ export default function MaterialDetailScreen() {
     return staffApiFetch<ShowResponse>(`/api/staff/materials/${id}`)
       .then((res) => {
         setMaterial(res.data);
-        setCanModify(res.can_modify === true);
+        // Bahan Non Stok tidak punya stok untuk dicatat, disesuaikan, atau dibuang.
+        setCanModify(res.can_modify === true && !res.data.is_non_stock);
         setWriteOffReasons(res.write_off_reasons ?? {});
         setPendingPurchase(res.pending_purchase ?? null);
         setCard(res.card ?? null);
@@ -423,7 +425,7 @@ export default function MaterialDetailScreen() {
     );
   };
 
-  const isLowStock = material?.reorder_point !== null && material
+  const isLowStock = material?.reorder_point !== null && material && !material.is_non_stock
     ? parseFloat(material.current_stock) <= parseFloat(material.reorder_point ?? '0')
     : false;
 
@@ -487,11 +489,11 @@ export default function MaterialDetailScreen() {
                 <View style={styles.card}>
                   <View style={styles.heroTop}>
                     {material.category ? <Text style={styles.categoryPillText}>{material.category}</Text> : <View />}
-                    <Text style={[styles.statusText, { color: isLowStock ? colors.danger : colors.success }]}>{isLowStock ? 'Stok menipis' : 'Stok aman'}</Text>
+                    <Text style={[styles.statusText, { color: isLowStock ? colors.danger : colors.success }]}>{material.is_non_stock ? 'Non Stok' : isLowStock ? 'Stok menipis' : 'Stok aman'}</Text>
                   </View>
                   <Text style={styles.nameText}>{material.name}</Text>
                   <View style={styles.stockRow}>
-                    <Text style={[styles.stockValue, isLowStock && { color: colors.danger }]}>{parseFloat(material.current_stock).toLocaleString('id-ID')}</Text>
+                    <Text style={[styles.stockValue, isLowStock && { color: colors.danger }]}>{material.is_non_stock ? '—' : parseFloat(material.current_stock).toLocaleString('id-ID')}</Text>
                     <Text style={styles.stockUnit}>{material.unit}</Text>
                   </View>
 
@@ -540,7 +542,7 @@ export default function MaterialDetailScreen() {
                   ) : null}
                 </View>
 
-                {!canModify ? (
+                {!canModify && !material.is_non_stock ? (
                   <View style={styles.noticeBox}>
                     <Text style={styles.noticeText}>Akun ini hanya bisa melihat stok. Minta admin membuka izin Ubah untuk mencatat bahan masuk/keluar.</Text>
                   </View>

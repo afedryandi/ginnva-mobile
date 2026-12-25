@@ -49,6 +49,7 @@ interface PurchaseRequestRecord {
 }
 
 interface CatalogItem {
+  is_non_stock?: boolean;
   id: number;
   name: string;
   unit: string | null;
@@ -185,7 +186,7 @@ export default function StaffPurchaseRequestsScreen() {
     let cancelled = false;
     setCatalogLoading(true);
     staffApiFetch<{ data: CatalogItem[] }>(`/api/staff/materials?search=${encodeURIComponent(catalogSearch)}`)
-      .then((res) => { if (!cancelled) setCatalogResults(res.data); })
+      .then((res) => { if (!cancelled) setCatalogResults(res.data.filter((m) => !m.is_non_stock)); })
       .catch(() => { if (!cancelled) setCatalogResults([]); })
       .finally(() => { if (!cancelled) setCatalogLoading(false); });
     return () => { cancelled = true; };
